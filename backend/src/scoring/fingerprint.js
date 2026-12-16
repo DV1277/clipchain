@@ -17,11 +17,16 @@ const FLAT_HASH = '0000000000000000'; // marks a frame with no visible detail
 //   letterboxed / pillarboxed: median 0.98 / 0.97
 //   first 1.1 s / 2.3 s cut:   median 0.95 / 0.96
 //   cut + crop + shrink:       median 0.91
-// At 0.80 no unrelated pair matched, and 243 of the 253 altered copies did.
-// The 10 misses were a screen recording, a nearly black clip and flat graphics.
-// The threshold was chosen on these same clips, so expect somewhat worse
-// results on new ones. Mirrored copies (median 0.58) are not detected.
-const NEAR_DUPLICATE_THRESHOLD = 0.8;
+// 0.80 looked safe on those clips. On the 60 clips in eval/ it was not: dark or
+// plain scenes (night sky, open water, sunsets) matched each other. There, with
+// 1,770 pairs of different clips and 420 altered copies:
+//   limit 0.80: 9 false pairs, 5 copies missed
+//   limit 0.85: 0 false pairs, 19 copies missed (mostly 10% crops)
+//   limit 0.90: 0 false pairs, 80 copies missed
+// Refusing an honest clip is worse than missing a heavy crop, so it is 0.85.
+// It was chosen on these clips, so expect somewhat worse results on new ones.
+// Mirrored copies (median 0.58) are not detected.
+const NEAR_DUPLICATE_THRESHOLD = 0.85;
 
 function notAVideo(reason) {
   const err = new Error(`This file could not be read as a video: ${reason}`);

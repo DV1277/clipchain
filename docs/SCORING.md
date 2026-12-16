@@ -94,18 +94,35 @@ A clip is compared with earlier ones in two ways. SHA-256 catches the same file.
 
 ## Results
 
-**Pending.** The evaluation has not been run. This table will be filled in whether or not the targets are met.
+Measured on 16 December 2026 with scoring 2.0. **Three of the four targets were missed.** Treat scores as an opinion, not a measurement.
 
-| Measure | Target | Result |
-|---|---|---|
-| Rank correlation with a person's labels | at least 0.7 | pending |
-| Largest change when the same clip is scored 3 times | at most 0.5 | pending |
-| Common clips that would be paid | at most 2 | pending |
-| Clips whose re-encoded copies are all caught | 10 of 10 | pending |
+| Measure | Target | Result | |
+|---|---|---|---|
+| Rank correlation with a person's labels | at least 0.7 | 0.56 (95% interval 0.34 to 0.73) | Missed |
+| Largest change when the same clip is scored 3 times | at most 0.5 | 0.7, on 10 clips. The average was 0.22 | Missed |
+| Common clips that would be paid | at most 2 | 6 of 23 | Missed |
+| Clips whose re-encoded copies are all caught | 10 of 10 | 10 of 10 | Met |
 
-The plan is 60 openly licensed clips, 10 per category. One person labels each clip before seeing any score. The tools are in `eval/`.
+The test used 60 openly licensed clips, 10 per category. One person labelled each clip before seeing any score.
 
-Even a good result will have limits. The labels are one person's view, famous clips may have been in the models' training data, and 10 clips per category is too few to compare categories.
+What we learned:
+
+- **The models and the person often disagree by one class.** 43% of clips got the same class, 74% were within one.
+- **When they disagreed, the models were usually lower:** 24 clips lower, 9 higher. A sunset, the space station passing the Moon and a downburst were each scored three classes lower.
+- **Some clips the person called common were paid**, such as snow leopards and a calving glacier, which both models called rare or higher.
+- **The new scoring does not rank clips better than the old formula.** A reconstruction of the hackathon formula reached 0.61 on the same 58 clips. The gap is well within the margin of error. What the new scoring adds is the reasons, the review step and a refusal to pay when a model fails.
+- **The minimum score matters more than the formula.** The hackathon version had no minimum, so it would have paid all 23 common clips.
+
+The scoring and the labels were not changed after seeing these results. One thing was: the duplicate limit went from 0.80 to 0.85, because 0.80 wrongly matched 9 of 1,770 pairs of different clips. At 0.85 none matched, and 401 of 420 altered copies were still caught. The report's note that the scoring code changed refers to this.
+
+Limits of this test:
+
+- The labels are one person's view. A second, independent person is needed to know how much two people agree.
+- 45 of the 60 clips show an event that the scoring prompt gives as an example. On the other 15, the correlation was 0.37, with too few clips to say more.
+- Famous clips may have been in the models' training data.
+- 10 clips per category is too few to compare categories.
+
+Every clip, label and answer is in [eval/REPORT.md](../eval/REPORT.md). Sources and licences are in [eval/manifest.csv](../eval/manifest.csv).
 
 ## Compared with the hackathon version
 

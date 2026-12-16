@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Label clips</title>
+<style>
+  :root { color-scheme: dark; --bg: #111315; --panel: #1b1e21; --line: #343a40; --text: #f1f3f4; --soft: #a9b1b8; --accent: #8fd3b6; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, sans-serif; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; gap: 12px; }
+  #count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #left { color: var(--soft); white-space: nowrap; }
+  progress { flex: 1; min-width: 40px; height: 6px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--line); }
+  progress::-webkit-progress-bar { background: var(--line); }
+  progress::-webkit-progress-value { background: var(--accent); }
+  progress::-moz-progress-bar { background: var(--accent); }
+  video { width: 100%; height: 100%; object-fit: contain; background: #000; border-radius: 8px; }
+  h1 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  .choices { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .choices button { text-align: left; padding: 10px 12px; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; }
+  .choices b { font-weight: 600; }
+  .choices span { color: var(--soft); font-size: 14px; }
+  .choices button.picked { border-color: var(--accent); background: #22332d; }
+  @media (hover: hover) { button:not(:disabled):hover { border-color: var(--soft); } }
+  .tools { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--soft); font-size: 14px; }
+  .tools button { padding: 8px 14px; min-height: 40px; color: var(--text); }
+  #note { flex: 1; text-align: right; }
+  #note.bad { color: #ffb4a8; }
+  #done { place-self: center; text-align: center; max-width: 30em; }
+  #done h2 { font-size: 24px; margin-bottom: 8px; }
+  kbd { font: inherit; color: var(--soft); }
+  [hidden] { display: none !important; }
+  @media (max-width: 760px) {
+    .choices { grid-template-columns: 1fr; gap: 6px; }
+    .choices button { padding: 8px 12px; min-height: 48px; }
+    .choices span { font-size: 13px; }
+    kbd, #note:not(.bad) { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span id="count">Loading</span>
+  <progress id="bar" max="1" value="0" aria-label="Clips labelled"></progress>
+  <span id="left"></span>
+</header>
+<video id="video" loop playsinline controls aria-label="Clip to label"></video>
+<section id="done" hidden>
+  <h2>All clips are labelled</h2>
+  <p>Everything is saved in eval/labels.csv. You can close this page, or undo to change the last answer.</p>
+</section>
+<footer>
+  <h1 id="question">How rare is it for someone to film this?</h1>
+  <div class="choices" id="choices"></div>
+  <div class="tools">
+    <button id="undo">Undo <kbd>U</kbd></button>
+    <button id="skip">Later <kbd>L</kbd></button>
+    <button id="sound" aria-pressed="false">Sound on <kbd>M</kbd></button>
+    <span id="note" role="status">Keys 1 to 5 choose. Space pauses.</span>
+  </div>
+</footer>
+<script>
+  const CHOICES = [
+    ['common', 'Common', 'Most people could film this any day by going to the right place.'],
+    ['uncommon', 'Uncommon', 'Happens regularly, but takes some luck, timing or travel.'],
+    ['rare', 'Rare', 'Few people ever film this. Needs special conditions or a very lucky moment.'],
+    ['extreme', 'Extreme', 'Only a handful of good recordings appear worldwide in a typical year.'],
+    ['once_in_a_lifetime', 'Once in a lifetime', 'Recorded only a few times ever, or once in decades.'],
+  ];
+  const $ = (id) => document.getElementById(id);
+  const video = $('video');
+  let order = [];
+  let labels = {};
+  let current = null;
+  let busy = false;
+  let wantSound = false;
+  const later = [];      // clips put off, shown again at the end
+  const history = [];    // clips answered since the page was opened
+  const times = [];      // seconds per answer, for the time estimate
+  let shownAt = 0;
+
+  for (const [value, name, meaning] of CHOICES) {
+    const button = document.createElement('button');
+    button.dataset.label = value;
+    const title = document.createElement('b');
+    const key = document.createElement('kbd');
+    key.textContent = `${$('choices').children.length + 1} `;
+    title.append(key, name);
+    const text = document.createElement('span');
+    text.textContent = meaning;
+    button.append(title, text);
+    button.onclick = () => choose(value);
+    $('choices').append(button);
+  }
+
+  function note(text, bad = false) { $('note').textContent = text; $('note').classList.toggle('bad', bad); }
+
+  function next() {
+    const open = order.filter((id) => !labels[id]);
+    return open.find((id) => !later.includes(id)) || later.find((id) => open.includes(id)) || null;
+  }
+
+  function show(id) {
+    current = id;
+    const total = order.length;
+    const done = order.filter((i) => labels[i]).length;
+    $('count').textContent = `${done} of ${total}`;
+    $('bar').max = total; $('bar').value = done;
+    const typical = [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)];
+    $('left').textContent = times.length >= 3 && id ? `about ${Math.max(1, Math.round((typical * (total - done)) / 60))} min left` : '';
+    $('done').hidden = Boolean(id);
+    video.hidden = $('question').hidden = $('choices').hidden = !id;
+    $('skip').disabled = $('sound').disabled = !id;
+    $('undo').disabled = done === 0;
+    for (const b of $('choices').children) b.classList.remove('picked');
+    if (!id) { video.removeAttribute('src'); video.load(); return; }
+    shownAt = Date.now();
+    video.src = `/clip/${id}`;
+    video.muted = !wantSound;
+    video.play().catch(() => {});
+    // Load the following clip early so the next answer feels instant.
+    const after = order.find((i) => !labels[i] && i !== id && !later.includes(i));
+    if (after) fetch(`/clip/${after}`).then((r) => r.blob()).catch(() => {});
+  }
+
+  async function send(id, label) {
+    const response = await fetch('/api/label', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, label }) });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error);
+    labels = body.labels;
+  }
+
+  async function act(work) {
+    if (busy) return;
+    busy = true;
+    try { await work(); } catch (err) { note(`Not saved. ${err.message === 'Failed to fetch' ? 'Is the server still running?' : err.message}`, true); }
+    busy = false;
+  }
+
+  const choose = (label) => current && act(async () => {
+    const id = current;
+    document.querySelector(`[data-label="${label}"]`).classList.add('picked');
+    try { await send(id, label); } catch (err) { document.querySelector('.picked')?.classList.remove('picked'); throw err; }
+    times.push(Math.min(120, (Date.now() - shownAt) / 1000));
+    history.push(id);
+    note(`Saved: ${CHOICES.find((c) => c[0] === label)[1]}`);
+    setTimeout(() => show(next()), 120); // long enough to see the choice light up
+  });
+
+  const undo = () => act(async () => {
+    // After a reload there is no history, so step back through the fixed order.
+    const id = history.pop() || order.filter((i) => labels[i]).pop();
+    if (!id) return;
+    await send(id, null);
+    note('Last answer removed. Choose again.');
+    show(id);
+  });
+
+  const skip = () => {
+    if (!current || busy) return;
+    const at = later.indexOf(current);
+    if (at >= 0) later.splice(at, 1);
+    later.push(current);
+    show(next());
+  };
+
+  function toggleSound() {
+    wantSound = video.muted;
+    video.muted = !wantSound;
+  }
+  video.onvolumechange = () => {
+    wantSound = !video.muted;
+    $('sound').firstChild.textContent = video.muted ? 'Sound on ' : 'Sound off ';
+    $('sound').setAttribute('aria-pressed', String(!video.muted));
+  };
+  video.onerror = () => { if (current) note('This clip did not load.', true); };
+
+  $('undo').onclick = undo;
+  $('skip').onclick = skip;
+  $('sound').onclick = toggleSound;
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const key = e.key.toLowerCase();
+    if (key >= '1' && key <= '5' && key.length === 1) choose(CHOICES[key - 1][0]);
+    else if (key === 'u' || key === 'backspace') undo();
+    else if (key === 'l') skip();
+    else if (key === 'm') toggleSound();
+    else if (key === ' ') { if (video.paused) video.play(); else video.pause(); } else return;
+    e.preventDefault(); // also stops Space from pressing the last button again
+  });
+
+  fetch('/api/state').then((r) => r.json()).then((s) => { order = s.order; labels = s.labels; show(next()); })
+    .catch(() => note('Could not load the clips. Is the server running?', true));
+</script>
+</body>
+</html>

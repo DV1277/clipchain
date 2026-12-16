@@ -85,7 +85,14 @@ CI runs all three on every pull request.
 
 ## Scoring evaluation
 
-`eval/` holds the tools that compare scores with labels made by a person. **There are no results yet**, so treat the scores as unproven. The plan and targets are in [docs/SCORING.md](docs/SCORING.md#results).
+We compared the scores with one person's labels on 60 clips. **Three of four targets were missed**: the ranking agreed only moderately with the person (0.56, target 0.7), and 6 of 23 clips they called common would have been paid. Copies were caught reliably. Read the [results and limits](docs/SCORING.md#results).
+
+```bash
+node eval/fetch.js          # download and cut the clips (not stored in this repo)
+node eval/label/server.js   # label them yourself
+node eval/run.js            # score them, using quota from both AI providers
+node eval/report.js         # write eval/REPORT.md
+```
 
 ## Reviewing held clips
 
