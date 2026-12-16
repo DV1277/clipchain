@@ -1,249 +1,121 @@
 'use client'
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { useWallet, useConnection } from '@solana/wallet-adapter-react'
-import { Clip, getClip, getSolBalance, generateTxHash } from '@/lib/api'
-import WalletConnect from '@/components/steps/WalletConnect'
+import { useState } from 'react'
+import { useWallet } from '@solana/wallet-adapter-react'
+import { ApiError, Clip, processClip } from '@/lib/api'
+import { useClip, useConfig } from '@/lib/hooks'
+import AppHeader from '@/components/AppHeader'
+import { Button, Notice, Panel, Spinner, TOTAL_STEPS } from '@/components/ui'
+import WalletStep from '@/components/steps/WalletStep'
 import UploadStep from '@/components/steps/UploadStep'
-import MetadataStep from '@/components/steps/MetadataStep'
+import DetailsStep, { Details } from '@/components/steps/DetailsStep'
 import PipelineStep from '@/components/steps/PipelineStep'
-import RarityReveal from '@/components/steps/RarityReveal'
-import ConfirmedStep from '@/components/steps/ConfirmedStep'
+import ClipResult from '@/components/receipt/ClipResult'
 
-type Step = 'wallet' | 'upload' | 'metadata' | 'pipeline' | 'reveal' | 'confirmed'
+type Mode = 'wallet' | 'demo'
 
-export default function Home() {
-  const [step, setStep] = useState<Step>('wallet')
-  const [walletAddress, setWalletAddress] = useState<string | null>(null)
-  const [clipId, setClipId] = useState<string | null>(null)
-  const [clip, setClip] = useState<Clip | null>(null)
-  const [vultrUrl, setVultrUrl] = useState<string | null>(null)
-  const [uploadedFilename, setUploadedFilename] = useState<string>('')
-  const [metadata, setMetadata] = useState({ title: '', location: '', category: 'Natural Event' })
-  const [txHash, setTxHash] = useState<string | null>(null)
-  const [solBalance, setSolBalance] = useState<number>(0)
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const { publicKey, connected } = useWallet()
-  const { connection } = useConnection()
+export default function AppPage() {
+  const { publicKey } = useWallet()
+  const { config, failed, retry } = useConfig()
+  const [mode, setMode] = useState<Mode | null>(null)
+  const [upload, setUpload] = useState<{ clipId: string; fileName: string } | null>(null)
+  // Set once the server has accepted the clip for scoring.
+  const [submitted, setSubmitted] = useState<{ clipId: string; by: string | null } | null>(null)
+  const { clip, error, refresh, setClip } = useClip(submitted?.clipId ?? null)
 
-  // SOL balance — uses real wallet when connected, backend fallback for demo wallet
-  const fetchBal = useCallback(async () => {
-    if (connected && publicKey) {
-      try {
-        const lamports = await connection.getBalance(publicKey)
-        setSolBalance(lamports / 1e9)
-        return
-      } catch { /* fall through to backend */ }
+  const submit = async (details: Details) => {
+    if (!upload) return
+    const by = mode === 'demo' ? null : publicKey?.toBase58()
+    // Never turn a wallet submission into an unpaid demo without saying so.
+    if (by === undefined) throw new ApiError('no_wallet', 'Your wallet disconnected. Connect it again.', 0)
+    let started: Clip | null = null
+    try {
+      started = await processClip(upload.clipId, { ...details, walletAddress: by, rightsConfirmed: true })
+    } catch (err) {
+      // An earlier try got through but its answer was lost. Follow that clip.
+      if (!(err instanceof ApiError && err.code === 'already_submitted')) throw err
     }
-    getSolBalance().then(setSolBalance)
-  }, [connected, publicKey, connection])
+    setSubmitted({ clipId: upload.clipId, by })
+    if (started) setClip(started)
+  }
 
-  useEffect(() => {
-    fetchBal()
-    const id = setInterval(fetchBal, 30000)
-    return () => clearInterval(id)
-  }, [fetchBal])
+  const reset = () => {
+    setUpload(null)
+    setSubmitted(null)
+    window.scrollTo({ top: 0 })
+  }
 
-  const stopPolling = useCallback(() => {
-    if (pollingRef.current) {
-      clearInterval(pollingRef.current)
-      pollingRef.current = null
-    }
-  }, [])
+  // The step follows from what has happened, so the two can never disagree. A
+  // wallet that disconnects before submitting leads back to the wallet step.
+  const ready = mode === 'demo' || (mode === 'wallet' && !!publicKey)
+  const step = submitted ? (clip && clip.status !== 'processing' ? 5 : 4) : !ready ? 1 : !upload ? 2 : 3
 
-  const startPolling = useCallback(
-    (id: string) => {
-      stopPolling()
-      pollingRef.current = setInterval(async () => {
-        try {
-          const updated = await getClip(id)
-          setClip(updated)
-          if (updated.status === 'complete' || updated.status === 'error') {
-            stopPolling()
-            if (updated.status === 'complete') setStep('reveal')
-          }
-        } catch {
-          /* ignore */
-        }
-      }, 2000)
-    },
-    [stopPolling]
-  )
-
-  useEffect(() => () => stopPolling(), [stopPolling])
-
-  const stepNumber: Record<Step, number> = {
-    wallet: 1,
-    upload: 2,
-    metadata: 3,
-    pipeline: 4,
-    reveal: 5,
-    confirmed: 6,
+  let content
+  if (step === 1) {
+    content = <WalletStep onWallet={() => setMode('wallet')} onDemo={() => setMode('demo')} />
+  } else if (!config && step < 4) {
+    content = (
+      <Panel>
+        {failed ? (
+          <>
+            <Notice tone="error" title="The Clipchain server is not answering">
+              Clips cannot be uploaded until it is back. Check your connection, then try again.
+            </Notice>
+            <Button onClick={retry}>Try again</Button>
+          </>
+        ) : (
+          <p role="status" className="flex items-center gap-3 text-soft">
+            <Spinner /> Loading the upload rules
+          </p>
+        )}
+      </Panel>
+    )
+  } else if (step === 2) {
+    content = <UploadStep config={config!} onUploaded={(clipId, fileName) => setUpload({ clipId, fileName })} />
+  } else if (step === 3) {
+    content = (
+      <DetailsStep
+        fileName={upload!.fileName}
+        categories={config!.categories}
+        onSubmit={submit}
+        onBack={() => setUpload(null)}
+      />
+    )
+  } else if (!clip) {
+    content = (
+      <Panel>
+        <p role="status" className="flex items-center gap-3 text-soft">
+          <Spinner /> Starting
+        </p>
+      </Panel>
+    )
+  } else if (step === 4) {
+    content = <PipelineStep clip={clip} offline={!!error} step={4} />
+  } else {
+    content = (
+      <ClipResult
+        clip={clip}
+        config={config}
+        step={5}
+        submittedBy={submitted!.by}
+        onClaim={(claim) => setClip({ ...clip, claim })}
+        onStale={refresh}
+        footer={<Button onClick={reset}>Submit another clip</Button>}
+      />
+    )
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ backgroundColor: '#0b0b0f' }}>
-      {/* Header */}
-      <header
-        className="sticky top-0 z-50"
-        style={{
-          borderBottom: '1px solid rgba(34,211,238,0.1)',
-          backdropFilter: 'blur(14px)',
-          backgroundColor: 'rgba(11,11,15,0.92)',
-        }}
-      >
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          {/* Logo */}
-          <div className="flex items-center gap-3 select-none">
-            <img
-              src="/logo.png"
-              alt="Clipchain"
-              style={{
-                height: 32,
-                width: 'auto',
-                filter: 'drop-shadow(0 0 8px rgba(34,211,238,0.55))',
-              }}
-            />
-            <span
-              style={{
-                fontFamily: 'var(--font-orbitron)',
-                fontSize: '0.95rem',
-                color: 'white',
-                letterSpacing: '0.12em',
-                fontWeight: 700,
-              }}
-            >
-              CLIPCHAIN
-            </span>
-          </div>
-
-          {/* Wallet info */}
-          <div className="flex items-center gap-3">
-            {walletAddress && (
-              <span
-                className="text-sm font-mono hidden sm:block"
-                style={{ color: 'rgba(255,255,255,0.3)', letterSpacing: '0.04em' }}
-              >
-                {walletAddress.slice(0, 4)}...{walletAddress.slice(-4)}
-              </span>
-            )}
-            <div
-              className="flex items-center gap-2 px-3 py-1.5 rounded select-none"
-              style={{
-                background: 'rgba(122,184,62,0.08)',
-                border: '1px solid rgba(122,184,62,0.25)',
-              }}
-            >
-              <span
-                className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                style={{ backgroundColor: '#7ab83e', boxShadow: '0 0 4px #7ab83e' }}
-              />
-              <span
-                style={{
-                  fontFamily: 'var(--font-orbitron)',
-                  fontSize: '0.72rem',
-                  color: '#7ab83e',
-                  fontWeight: 700,
-                  letterSpacing: '0.1em',
-                }}
-              >
-                {solBalance.toFixed(4)} SOL
-              </span>
-            </div>
-          </div>
+    <div className="flex min-h-screen flex-col">
+      <AppHeader demo={mode === 'demo'} balanceKey={clip?.claim?.status}>
+        <div className="h-0.5 bg-cyan/10" aria-hidden>
+          <div
+            className="h-full bg-cyan shadow-[0_0_6px_rgba(34,211,238,0.5)] transition-[width] duration-500"
+            style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
+          />
         </div>
-
-        {/* Step progress bar */}
-        {step !== 'wallet' && (
-          <div className="h-px" style={{ background: 'rgba(34,211,238,0.08)' }}>
-            <div
-              className="h-full transition-all duration-500"
-              style={{
-                background: '#22d3ee',
-                boxShadow: '0 0 6px rgba(34,211,238,0.5)',
-                width: `${(stepNumber[step] / 6) * 100}%`,
-              }}
-            />
-          </div>
-        )}
-      </header>
-
-      {/* Wizard content */}
-      <main className="flex-1 flex items-center justify-center px-6 py-10">
-        <div className="w-full max-w-xl">
-          {step === 'wallet' && (
-            <WalletConnect
-              onConnect={(addr, balance) => {
-                setWalletAddress(addr)
-                setSolBalance(balance)
-                setStep('upload')
-              }}
-            />
-          )}
-
-          {step === 'upload' && (
-            <UploadStep
-              walletAddress={walletAddress!}
-              onUploaded={(url, filename) => {
-                setVultrUrl(url)
-                setUploadedFilename(filename)
-                // Pre-fill metadata from filename
-                const clean = filename.replace(/\.[^.]+$/, '').replace(/[_-]/g, ' ')
-                setMetadata({ title: clean, location: '', category: 'Natural Event' })
-                setStep('metadata')
-              }}
-            />
-          )}
-
-          {step === 'metadata' && (
-            <MetadataStep
-              filename={uploadedFilename}
-              metadata={metadata}
-              onChange={setMetadata}
-              onSubmit={async () => {
-                const { processClip: doProcess } = await import('@/lib/api')
-                const { clipId: id } = await doProcess(vultrUrl!, uploadedFilename, walletAddress!)
-                setClipId(id)
-                const initial = await getClip(id)
-                setClip(initial)
-                setStep('pipeline')
-                startPolling(id)
-              }}
-            />
-          )}
-
-          {step === 'pipeline' && (
-            <PipelineStep clip={clip} filename={uploadedFilename} />
-          )}
-
-          {step === 'reveal' && clip && (
-            <RarityReveal
-              clip={clip}
-              metadata={metadata}
-              onClaim={() => {
-                const hash = generateTxHash(clip.id)
-                setTxHash(hash)
-                // Optimistic credit — add bounty to displayed balance immediately
-                setSolBalance(prev => prev + (clip.bountySOL ?? 0))
-                setStep('confirmed')
-              }}
-            />
-          )}
-
-          {step === 'confirmed' && clip && (
-            <ConfirmedStep
-              clip={clip}
-              txHash={txHash!}
-              walletAddress={walletAddress!}
-              onReset={() => {
-                setStep('upload')
-                setClipId(null)
-                setClip(null)
-                setVultrUrl(null)
-                setTxHash(null)
-              }}
-            />
-          )}
-        </div>
+      </AppHeader>
+      <main className="flex flex-1 justify-center px-3 py-6 sm:px-6 sm:py-10">
+        <div className={`w-full ${step === 5 ? 'max-w-2xl' : 'max-w-xl'}`}>{content}</div>
       </main>
     </div>
   )

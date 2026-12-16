@@ -12,7 +12,7 @@ const container = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { staggerChildren: 0.18, delayChildren: 0.25 },
+    transition: { staggerChildren: 0.12, delayChildren: 0.1 },
   },
   exit: {
     opacity: 0,
@@ -37,6 +37,7 @@ export default function Loader({ visible }: LoaderProps) {
       {visible && (
         <motion.div
           key="loader"
+          aria-hidden
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.9, ease: [0.4, 0, 0.2, 1] } }}
           className="fixed inset-0 z-[100] flex items-center justify-center"
@@ -67,7 +68,7 @@ export default function Loader({ visible }: LoaderProps) {
             {/* Logo mark */}
             <motion.img
               src="/logo.png"
-              alt="Clipchain"
+              alt=""
               variants={word}
               style={{
                 height: 72,

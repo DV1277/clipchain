@@ -1,0 +1,78 @@
+{
+  "measuredAt": "2026-12-16T10:39:50.658Z",
+  "threshold": 0.85,
+  "clipsAltered": 10,
+  "clipsFullyCaught": 10,
+  "copiesMade": 60,
+  "copiesCaught": 60,
+  "byChange": [
+    {
+      "change": "lower bitrate",
+      "made": 10,
+      "caught": 10,
+      "lowestSimilarity": 0.9786184210526315
+    },
+    {
+      "change": "rescaled to 360 lines",
+      "made": 10,
+      "caught": 10,
+      "lowestSimilarity": 0.9703947368421053
+    },
+    {
+      "change": "cropped 5 percent",
+      "made": 10,
+      "caught": 10,
+      "lowestSimilarity": 0.8879464285714286
+    },
+    {
+      "change": "first second trimmed",
+      "made": 10,
+      "caught": 10,
+      "lowestSimilarity": 0.984375
+    },
+    {
+      "change": "letterboxed",
+      "made": 10,
+      "caught": 10,
+      "lowestSimilarity": 0.965625
+    },
+    {
+      "change": "brighter",
+      "made": 10,
+      "caught": 10,
+      "lowestSimilarity": 0.954296875
+    }
+  ],
+  "missed": [],
+  "differentClips": 60,
+  "differentPairs": 1770,
+  "falseMatches": [],
+  "copiesMatchingAnotherClip": [],
+  "closestDifferentPairs": [
+    {
+      "a": "c07",
+      "b": "c25",
+      "similarity": 0.8388671875
+    },
+    {
+      "a": "c18",
+      "b": "c57",
+      "similarity": 0.8328804347826086
+    },
+    {
+      "a": "c05",
+      "b": "c18",
+      "similarity": 0.8269230769230769
+    },
+    {
+      "a": "c18",
+      "b": "c38",
+      "similarity": 0.8106398809523809
+    },
+    {
+      "a": "c07",
+      "b": "c46",
+      "similarity": 0.8104166666666667
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+# Deploying Clipchain
+
+This sets up the same stack the project is designed for: Cloudflare R2 for clips, Neon for Postgres, Render for the API and Vercel for the website. It takes about an hour the first time. Steps were checked against each provider's documentation on 16 December 2026. Dashboards change, so button names may differ slightly.
+
+Use devnet only. The API refuses to start with `SOLANA_CLUSTER` set to mainnet, and refuses to pay if the RPC server is on mainnet.
+
+**Cost:** Render's smallest paid service is $7 a month. R2, Neon and Vercel have free plans that are enough to start. The two AI providers charge per clip. See [ECONOMICS.md](ECONOMICS.md).
+
+You will collect these values as you go. Keep them in a password manager, not in the repo.
+
+| Value | From step |
+|---|---|
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | 1 |
+| `DATABASE_URL` | 2 |
+| `GEMINI_API_KEY`, `TWELVELABS_API_KEY` | 3 |
+| `TREASURY_SECRET_KEY` (or `ORACLE_SECRET_KEY` and `BOUNTY_PROGRAM_ID`) | 4 |
+| API address (`https://....onrender.com`) | 5 |
+| Website address | 6 |
+
+## 1. Cloudflare R2 (clip storage)
+
+**Create the bucket**
+
+1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) and open **R2 object storage**. Add a payment method if asked.
+2. Select **Create bucket**. Name it, for example, `clipchain-clips`. Keep the **Standard** storage class.
+3. Leave public access off. Clips should never be public.
+
+**Create an access key for this bucket only**
+
+4. Go back to **R2 object storage** > **Overview**. Under **Account Details**, select **Manage** next to **API Tokens**.
+5. Select **Create Account API token**.
+6. Under **Permissions**, choose **Object Read & Write**. Limit the token to your one bucket.
+7. Create the token. Copy the **Access Key ID** and **Secret Access Key** now. The secret is shown once.
+8. Your endpoint is `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`. The account ID is in the R2 overview. Do not add the bucket name to it.
+
+**Add the CORS rule**
+
+Browsers upload straight to R2, so R2 has to allow your website. Without this rule every upload fails.
+
+9. Open the bucket, then **Settings**. Under **CORS Policy**, select **Add CORS policy**.
+10. On the **JSON** tab, paste this, with your own website address. Use the exact origin: `https://`, no path, no trailing slash.
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://YOUR-SITE.vercel.app"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+11. Select **Save**. Come back and edit this after step 6, when you know the real address.
+
+**Add a safety net for deletion (recommended)**
+
+The API deletes clips after `CLIP_RETENTION_DAYS`. A bucket rule still deletes them if the API is switched off.
+
+12. In the same **Settings** page, under **Object Lifecycle Rules**, select **Add rule**. Set the prefix to `clips/` and delete objects 31 days after upload (one day longer than `CLIP_RETENTION_DAYS`).
+
+Sources: [CORS](https://developers.cloudflare.com/r2/buckets/cors/), [API tokens](https://developers.cloudflare.com/r2/api/tokens/), [lifecycle rules](https://developers.cloudflare.com/r2/buckets/object-lifecycles/).
+
+## 2. Neon (database)
+
+1. Sign in at [console.neon.tech](https://console.neon.tech) and create a project. Pick a region close to your Render region (step 5 uses Oregon unless you change it).
+2. Select **Connect**. Choose the branch, database and role.
+3. Copy the connection string. Use the direct one, without `-pooler` in the hostname. The API is a single server that keeps its own small pool. It looks like this:
+
+```text
+postgresql://role:password@hostname/database?sslmode=require
+```
+
+The API creates its tables when it starts.
+
+The free plan sleeps after 5 minutes without queries and wakes on the next one. Source: [Neon pricing](https://neon.com/pricing), [connecting](https://neon.com/docs/get-started/connect-neon).
+
+## 3. AI keys
+
+1. **Gemini:** create a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey), in a project with billing turned on. On the free tier Google may use clips to improve its products and people may review them, and the free tier may not be offered to users in the EEA, the UK or Switzerland. Set a spending limit.
+2. **TwelveLabs:** create a key in the TwelveLabs dashboard. Then open your account settings and opt out of training. It is on by default.
+
+[PRIVACY.md](PRIVACY.md) explains why both of these matter. If you skip them, change that page to match.
+
+## 4. Solana devnet wallet
+
+**Treasury mode** (`PAYOUT_MODE=treasury`) pays with a plain transfer from a wallet. Make a new wallet that is only used for this. From the `backend` folder, after `npm install`:
+
+```bash
+node -e 'const {Keypair}=require("@solana/web3.js");const k=Keypair.generate();console.log("address:",k.publicKey.toBase58());console.log("secret:",JSON.stringify([...k.secretKey]))'
+```
+
+The second line is the value for `TREASURY_SECRET_KEY`. Anyone who has it can spend the wallet's balance.
+
+Then send devnet SOL to the address from [faucet.solana.com](https://faucet.solana.com). It allows 2 requests every 8 hours. Each payout is between 0.036 and 0.1 SOL with the default settings.
+
+**Program mode** (`PAYOUT_MODE=program`) pays from the Anchor program's vault. It needs `ORACLE_SECRET_KEY` and `BOUNTY_PROGRAM_ID`. The program is written but not deployed yet, so use treasury mode for now.
+
+## 5. Render (API)
+
+1. Push the repo to GitHub.
+2. In the [Render dashboard](https://dashboard.render.com), select **New** > **Blueprint**.
+3. Select **Connect** next to the repo. Name the Blueprint and choose the branch. Render reads `render.yaml`.
+4. Render asks for each secret. Fill them in from your list. For values you do not have yet:
+   - `FRONTEND_URL`: use `http://localhost:3000` for now. You will fix it in step 6.
+   - `PUBLIC_API_URL`: leave empty. It is only used when clips are stored on local disk.
+   - `ORACLE_SECRET_KEY` and `BOUNTY_PROGRAM_ID`: leave empty in treasury mode. `TREASURY_SECRET_KEY`: leave empty in program mode.
+5. Select **Deploy Blueprint**.
+6. When it is live, open `https://YOUR-API.onrender.com/api/health`. You should see `"database":"ok"` and `"cluster":"devnet"`.
+
+Good to know:
+
+- Render only asks for the secrets once. Later changes are made in the service's **Environment** page.
+- `render.yaml` uses `0.5c-512mb`, the smallest paid plan. The free plan sleeps after 15 minutes without traffic and takes about a minute to wake.
+- Deploys wait for CI to pass (`autoDeployTrigger: checksPass`).
+- Outbound traffic is limited to 5 GB a month on the Hobby workspace, then $0.15 per GB. The API sends a small copy of each clip to both AI providers, at most about 16 MB in total for a 30-second clip.
+
+Sources: [Blueprints](https://render.com/docs/infrastructure-as-code), [Blueprint fields](https://render.com/docs/blueprint-spec), [free plan](https://render.com/docs/free), [bandwidth](https://render.com/docs/outbound-bandwidth).
+
+## 6. Vercel (website)
+
+1. In [Vercel](https://vercel.com/new), import the GitHub repo.
+2. Set **Root Directory** to `frontend`. This matters: the repo root is not a website. It can only be set here, not in a `vercel.json` file, which is why the repo does not have one.
+3. Check that the framework is **Next.js**. Leave the build settings alone.
+4. Under **Environment Variables**, add `NEXT_PUBLIC_API_URL` with the value `https://YOUR-API.onrender.com/api`. `NEXT_PUBLIC_SOLANA_RPC_URL` is optional and defaults to the public devnet server.
+5. Select **Deploy** and copy the website address.
+6. Put that address in two places:
+   - Render: service > **Environment** > `FRONTEND_URL`, for example `https://clipchain.vercel.app`, no trailing slash. Save and redeploy.
+   - R2: the `AllowedOrigins` value in the CORS rule from step 1.
+
+`NEXT_PUBLIC_` values are built into the site. If you change one, redeploy. Never put a secret in one.
+
+To change the Root Directory later: project **Settings** > **Build and Deployment** > **Root Directory**. Source: [Vercel docs](https://vercel.com/docs/builds/configure-a-build#root-directory).
+
+## 7. Custom domain (optional)
+
+**Website**
+
+1. In the Vercel project, open **Settings** > **Domains** and select **Add Existing**. Enter the subdomain, for example `clipchain.example.com`.
+2. Vercel shows a `CNAME` value that is unique to your project. At your DNS provider, add a `CNAME` record with the name `clipchain` and that value.
+3. Wait until Vercel shows the domain as valid.
+4. Update `FRONTEND_URL` in Render and `AllowedOrigins` in R2 to the new address.
+
+**API**
+
+5. In Render, open the service > **Settings** > **Custom Domains** and select **Add Custom Domain**. Enter, for example, `api.clipchain.example.com`.
+6. Add a `CNAME` record that points to your `....onrender.com` address. Remove any `AAAA` record for that name.
+7. Select **Verify** in Render.
+8. Update `NEXT_PUBLIC_API_URL` in Vercel, then redeploy the website.
+
+Sources: [Vercel domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain), [Render DNS](https://render.com/docs/configure-other-dns).
+
+## 8. Check it works
+
+- [ ] `/api/health` reports the database as ok
+- [ ] From a phone, upload a short clip and reach a score
+- [ ] Demo mode scores a clip and does not offer a payout
+- [ ] With a devnet wallet, claim a payout and open it on Explorer
+- [ ] Claiming the same clip again is refused
+- [ ] Uploading the same file again is marked as a duplicate
+
+## Reviewing held clips
+
+Some clips wait for a person to decide. Run the review tool on your own computer, in `backend/`, with the production `DATABASE_URL` and `S3_*` values in your environment:
+
+```bash
+npm run review -- list
+npm run review -- show <id>
+npm run review -- approve <id> <score>
+npm run review -- reject <id> "<reason>"
+```
+
+It never sends money. `show` gives a private link to the video. Check often, because the video is deleted after 30 days by default.
+
+The database locking has been tested on the embedded database only so far, not on a hosted Postgres. Before you invite people, test a double claim on your deployment.
+
+## If something fails
+
+| Symptom | Likely cause |
+|---|---|
+| Upload fails at once, with a CORS error in the browser console | `AllowedOrigins` in R2 does not exactly match the site address |
+| Every other API call fails with a CORS error | `FRONTEND_URL` in Render does not exactly match the site address |
+| The site calls `localhost:3001` | `NEXT_PUBLIC_API_URL` was missing when Vercel built the site. Add it and redeploy |
+| The API stops at startup with a message about S3 keys | `S3_BUCKET` is set but a key is missing |
+| Claims return `payout_unavailable` | The payout key is missing, or the wallet or vault is out of devnet SOL |
+| Claims return `daily_cap_reached` | The daily limit was hit. See `BOUNTY_DAILY_CAP_LAMPORTS` |

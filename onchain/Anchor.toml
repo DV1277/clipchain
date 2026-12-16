@@ -1,0 +1,22 @@
+skip_local_validator = true
+
+[toolchain]
+anchor_version = "1.2.2"
+solana_version = "4.1.2"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+clipchain_bounty = "Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR"
+
+[programs.devnet]
+clipchain_bounty = "Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR"
+
+[provider]
+cluster = "localnet"
+wallet = "../private/keys/admin.json"
+
+[scripts]
+test = "cargo test"

@@ -1,24 +1,41 @@
 {
   "name": "clipchain-backend",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22 <27"
+  },
   "scripts": {
     "start": "node src/index.js",
-    "dev": "nodemon src/index.js"
+    "dev": "node --watch src/index.js",
+    "migrate": "node src/db/migrate.js",
+    "review": "node src/cli/review.js",
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
-    "express": "^4.18.2",
-    "multer": "^1.4.5-lts.1",
-    "cors": "^2.8.5",
-    "dotenv": "^16.3.1",
-    "@aws-sdk/client-s3": "^3.400.0",
-    "@aws-sdk/s3-request-presigner": "^3.400.0",
-    "@solana/web3.js": "^1.87.6",
-    "axios": "^1.5.0",
-    "form-data": "^4.0.0",
-    "uuid": "^9.0.0",
-    "node-fetch": "^2.7.0"
+    "@anchor-lang/core": "^1.2.2",
+    "@aws-sdk/client-s3": "^3.1191.0",
+    "@aws-sdk/s3-request-presigner": "^3.1191.0",
+    "@electric-sql/pglite": "^0.6.3",
+    "@solana/web3.js": "^1.99.0",
+    "bs58": "^5.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.6",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
+    "helmet": "^9.0.0",
+    "pg": "^8.23.1",
+    "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
-    "nodemon": "^3.0.1"
+    "supertest": "^7.3.2"
+  },
+  "allowScripts": {
+    "ffmpeg-static@5.3.0": true,
+    "bufferutil": false,
+    "utf-8-validate": false
   }
 }

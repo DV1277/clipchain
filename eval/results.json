@@ -1,0 +1,1342 @@
+{
+  "generatedAt": "2026-12-16T10:39:51.055Z",
+  "warnings": [
+    "The scoring code or models changed after these results were made."
+  ],
+  "counts": {
+    "clips": 60,
+    "labelled": 60,
+    "scored": 60,
+    "labelledAndScored": 60
+  },
+  "scoringFingerprints": [
+    "18f90cbec8ae"
+  ],
+  "scoringVersions": [
+    "2.0"
+  ],
+  "models": [
+    "gemini-3.5-flash-lite",
+    "pegasus1.6",
+    "gemini-3.1-flash-lite"
+  ],
+  "outcomes": {
+    "scored": 58,
+    "needs_review": 2,
+    "unscorable": 0
+  },
+  "reviewShare": 0.033,
+  "clipsWithAModelFailure": [],
+  "newScoring": {
+    "clips": 58,
+    "spearman": 0.56,
+    "interval95": [
+      0.338,
+      0.727
+    ],
+    "exactAgreement": 0.431,
+    "withinOneClass": 0.741
+  },
+  "oldScoring": {
+    "clips": 60,
+    "spearman": 0.613,
+    "interval95": [
+      0.417,
+      0.778
+    ],
+    "exactAgreement": 0.35,
+    "withinOneClass": 0.65
+  },
+  "sameClips": {
+    "newScoring": {
+      "clips": 58,
+      "spearman": 0.56,
+      "interval95": [
+        0.338,
+        0.727
+      ],
+      "exactAgreement": 0.431,
+      "withinOneClass": 0.741
+    },
+    "oldScoring": {
+      "clips": 58,
+      "spearman": 0.61,
+      "interval95": [
+        0.39,
+        0.768
+      ],
+      "exactAgreement": 0.345,
+      "withinOneClass": 0.655
+    }
+  },
+  "promptOverlap": {
+    "overlapping": {
+      "clips": 43,
+      "spearman": 0.582,
+      "interval95": [
+        0.332,
+        0.765
+      ],
+      "exactAgreement": 0.395,
+      "withinOneClass": 0.721
+    },
+    "notOverlapping": {
+      "clips": 15,
+      "spearman": 0.372,
+      "interval95": [
+        -0.185,
+        0.827
+      ],
+      "exactAgreement": 0.533,
+      "withinOneClass": 0.8
+    },
+    "clipsOverlapping": 45,
+    "clipsNotOverlapping": 15
+  },
+  "payments": {
+    "minScore": 6,
+    "newScoring": {
+      "commonClips": 23,
+      "commonPaid": [
+        "c06",
+        "c15",
+        "c34",
+        "c44",
+        "c48",
+        "c54"
+      ],
+      "rareClips": 31,
+      "rareUnpaid": [
+        "c09",
+        "c18",
+        "c24",
+        "c31",
+        "c52",
+        "c55"
+      ]
+    },
+    "oldScoring": {
+      "commonClips": 23,
+      "commonPaid": [
+        "c01",
+        "c02",
+        "c03",
+        "c06",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c20",
+        "c26",
+        "c29",
+        "c34",
+        "c38",
+        "c40",
+        "c41",
+        "c44",
+        "c46",
+        "c47",
+        "c48",
+        "c50",
+        "c53",
+        "c54"
+      ],
+      "rareClips": 31,
+      "rareUnpaid": []
+    },
+    "oldScoringWithTodaysMinimum": {
+      "commonClips": 23,
+      "commonPaid": [
+        "c15",
+        "c48"
+      ],
+      "rareClips": 31,
+      "rareUnpaid": [
+        "c07",
+        "c08",
+        "c09",
+        "c16",
+        "c18",
+        "c30",
+        "c31",
+        "c33",
+        "c42",
+        "c43",
+        "c52",
+        "c55",
+        "c57"
+      ]
+    },
+    "rareSentToReview": [
+      "c24"
+    ]
+  },
+  "repeats": {
+    "clips": 10,
+    "runsPerClip": 3,
+    "comparable": 10,
+    "largestSpread": 0.7,
+    "averageSpread": 0.22,
+    "overTarget": [
+      {
+        "id": "c08",
+        "spread": 0.6
+      },
+      {
+        "id": "c09",
+        "spread": 0.7
+      }
+    ],
+    "changedOutcome": [],
+    "changedPayment": []
+  },
+  "duplicates": {
+    "measuredAt": "2026-12-16T10:39:50.658Z",
+    "threshold": 0.85,
+    "clipsAltered": 10,
+    "clipsFullyCaught": 10,
+    "copiesMade": 60,
+    "copiesCaught": 60,
+    "byChange": [
+      {
+        "change": "lower bitrate",
+        "made": 10,
+        "caught": 10,
+        "lowestSimilarity": 0.9786184210526315
+      },
+      {
+        "change": "rescaled to 360 lines",
+        "made": 10,
+        "caught": 10,
+        "lowestSimilarity": 0.9703947368421053
+      },
+      {
+        "change": "cropped 5 percent",
+        "made": 10,
+        "caught": 10,
+        "lowestSimilarity": 0.8879464285714286
+      },
+      {
+        "change": "first second trimmed",
+        "made": 10,
+        "caught": 10,
+        "lowestSimilarity": 0.984375
+      },
+      {
+        "change": "letterboxed",
+        "made": 10,
+        "caught": 10,
+        "lowestSimilarity": 0.965625
+      },
+      {
+        "change": "brighter",
+        "made": 10,
+        "caught": 10,
+        "lowestSimilarity": 0.954296875
+      }
+    ],
+    "missed": [],
+    "differentClips": 60,
+    "differentPairs": 1770,
+    "falseMatches": [],
+    "copiesMatchingAnotherClip": [],
+    "closestDifferentPairs": [
+      {
+        "a": "c07",
+        "b": "c25",
+        "similarity": 0.8388671875
+      },
+      {
+        "a": "c18",
+        "b": "c57",
+        "similarity": 0.8328804347826086
+      },
+      {
+        "a": "c05",
+        "b": "c18",
+        "similarity": 0.8269230769230769
+      },
+      {
+        "a": "c18",
+        "b": "c38",
+        "similarity": 0.8106398809523809
+      },
+      {
+        "a": "c07",
+        "b": "c46",
+        "similarity": 0.8104166666666667
+      }
+    ]
+  },
+  "categories": [
+    {
+      "category": "Sports",
+      "clips": 10,
+      "scored": 10,
+      "sentToReview": 0,
+      "averageScore": 3.5,
+      "compared": 10,
+      "spearman": 0.82,
+      "exactAgreement": 0.8,
+      "withinOneClass": 1
+    },
+    {
+      "category": "Other",
+      "clips": 10,
+      "scored": 10,
+      "sentToReview": 0,
+      "averageScore": 5.1,
+      "compared": 10,
+      "spearman": 0.792,
+      "exactAgreement": 0.6,
+      "withinOneClass": 0.7
+    },
+    {
+      "category": "Astronomical",
+      "clips": 10,
+      "scored": 10,
+      "sentToReview": 0,
+      "averageScore": 5.9,
+      "compared": 10,
+      "spearman": 0.488,
+      "exactAgreement": 0.2,
+      "withinOneClass": 0.5
+    },
+    {
+      "category": "Wildlife",
+      "clips": 10,
+      "scored": 10,
+      "sentToReview": 0,
+      "averageScore": 5.2,
+      "compared": 10,
+      "spearman": 0.411,
+      "exactAgreement": 0.2,
+      "withinOneClass": 0.7
+    },
+    {
+      "category": "Natural Event",
+      "clips": 10,
+      "scored": 10,
+      "sentToReview": 0,
+      "averageScore": 5.8,
+      "compared": 10,
+      "spearman": 0.297,
+      "exactAgreement": 0.2,
+      "withinOneClass": 0.7
+    },
+    {
+      "category": "Weather",
+      "clips": 10,
+      "scored": 10,
+      "sentToReview": 2,
+      "averageScore": 3.4,
+      "compared": 8,
+      "spearman": 0.65,
+      "exactAgreement": 0.625,
+      "withinOneClass": 0.875
+    }
+  ],
+  "labelSpread": {
+    "common": 23,
+    "uncommon": 6,
+    "rare": 10,
+    "extreme": 13,
+    "once_in_a_lifetime": 8
+  },
+  "worstMisses": [
+    {
+      "id": "c52",
+      "category": "Astronomical",
+      "title": "Sunset in Yogyakarta",
+      "label": "extreme",
+      "score": 0.8,
+      "scoreClass": "common",
+      "classesOff": -3,
+      "models": [
+        {
+          "provider": "gemini",
+          "eventType": "Sunset",
+          "frequencyClass": "common",
+          "confidence": 0.99,
+          "description": "A silhouette of a tree against a vibrant orange sunset sky with moving clouds."
+        },
+        {
+          "provider": "twelvelabs",
+          "eventType": "Sunset sky view",
+          "frequencyClass": "common",
+          "confidence": 0.95,
+          "description": "The video shows a static view of a vibrant orange and red sunset sky with scattered clouds and the silhouette of a tree in the foreground. The scene remains unchanged throughout the clip."
+        }
+      ]
+    },
+    {
+      "id": "c31",
+      "category": "Astronomical",
+      "title": "International Space Station passing the Moon and Jupiter",
+      "label": "extreme",
+      "score": 0.9,
+      "scoreClass": "common",
+      "classesOff": -3,
+      "models": [
+        {
+          "provider": "gemini",
+          "eventType": "Moon and stars in night sky",
+          "frequencyClass": "common",
+          "confidence": 0.95,
+          "description": "A night sky view showing a crescent celestial body along with smaller planets or stars nearby."
+        },
+        {
+          "provider": "twelvelabs",
+          "eventType": "Moon and planet conjunction",
+          "frequencyClass": "common",
+          "confidence": 0.95,
+          "description": "The video shows a night sky view featuring a crescent moon and a nearby bright point of light, likely a planet. The camera holds steady on these celestial bodies while a speaker comments on their position."
+        }
+      ]
+    },
+    {
+      "id": "c55",
+      "category": "Weather",
+      "title": "Downburst Piracicaba 2025",
+      "label": "extreme",
+      "score": 2.7,
+      "scoreClass": "common",
+      "classesOff": -3,
+      "models": [
+        {
+          "provider": "gemini",
+          "eventType": "strong wind storm",
+          "frequencyClass": "uncommon",
+          "confidence": 0.85,
+          "description": "A powerful windstorm passes through a residential area, causing strong gusts, reduced visibility due to blowing dust, and significant movement of trees and objects."
+        },
+        {
+          "provider": "twelvelabs",
+          "eventType": "Heavy Fog",
+          "frequencyClass": "common",
+          "confidence": 0.95,
+          "description": "The video shows a view from a window looking out at a residential area completely engulfed in thick, dense fog. Visibility is extremely poor, with only the immediate rooftops and nearby trees faintly visible through the grey haze."
+        }
+      ]
+    },
+    {
+      "id": "c16",
+      "category": "Astronomical",
+      "title": "Lunar eclipse 2018 in Slovenia",
+      "label": "once_in_a_lifetime",
+      "score": 6.5,
+      "scoreClass": "uncommon",
+      "classesOff": -3,
+      "models": [
+        {
+          "provider": "gemini",
+          "eventType": "lunar eclipse",
+          "frequencyClass": "uncommon",
+          "confidence": 0.95,
+          "description": "A video captures a lunar eclipse showing the moon turning a deep red color as clouds pass across the night sky."
+        },
+        {
+          "provider": "twelvelabs",
+          "eventType": "Total Lunar Eclipse",
+          "frequencyClass": "uncommon",
+          "confidence": 0.95,
+          "description": "The video shows a time-lapse or sequence of a lunar eclipse, where the moon transitions from a partially lit state to a fully eclipsed, deep red 'blood moon' against a darkening sky."
+        }
+      ]
+    },
+    {
+      "id": "c30",
+      "category": "Natural Event",
+      "title": "Grand geyser erupting 20190714 093149 VID",
+      "label": "once_in_a_lifetime",
+      "score": 6.5,
+      "scoreClass": "uncommon",
+      "classesOff": -3,
+      "models": [
+        {
+          "provider": "gemini",
+          "eventType": "geyser eruption",
+          "frequencyClass": "uncommon",
+          "confidence": 0.95,
+          "description": "A geyser erupts, sending a powerful jet of water and steam high into the air against a backdrop of trees and a blue sky."
+        },
+        {
+          "provider": "twelvelabs",
+          "eventType": "Geyser Eruption",
+          "frequencyClass": "uncommon",
+          "confidence": 0.95,
+          "description": "The video shows a powerful geyser erupting continuously, shooting a tall plume of steam and water into the air against a clear blue sky and a forested hillside. The audio track features a person talking about a boat trip, which appears to be mismatched with the visual footage."
+        }
+      ]
+    }
+  ],
+  "clips": [
+    {
+      "id": "c01",
+      "category": "Sports",
+      "title": "Skateboarding-Street-World-Championship-Tokyo-Japan-2023-12-17 04183-04229",
+      "inPromptExamples": false,
+      "label": "common",
+      "outcome": "scored",
+      "score": 2.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c02",
+      "category": "Other",
+      "title": "Typing example",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c03",
+      "category": "Sports",
+      "title": "Aythorpe Roding CC v Terling CC, Essex, England Video 1 batsman clean bowled out",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c04",
+      "category": "Astronomical",
+      "title": "Meteor over Chelyabinsk, 15 February 2013 (dashcam)",
+      "inPromptExamples": true,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 9.9,
+      "oldScore": 8.3,
+      "modelClasses": {
+        "gemini": "once_in_a_lifetime",
+        "twelvelabs": "once_in_a_lifetime"
+      }
+    },
+    {
+      "id": "c05",
+      "category": "Astronomical",
+      "title": "End of total phase of the solar eclipse in Zaragoza 20260812 203023",
+      "inPromptExamples": true,
+      "label": "once_in_a_lifetime",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c06",
+      "category": "Wildlife",
+      "title": "Video of a Coyote Hunting, Catching, and Eating a Vole",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 6.3,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c07",
+      "category": "Wildlife",
+      "title": "First underwater video of True's beaked whales underwater",
+      "inPromptExamples": true,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 6.3,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c08",
+      "category": "Other",
+      "title": "Domino collapse at PAX 2009",
+      "inPromptExamples": false,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 6.3,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c09",
+      "category": "Natural Event",
+      "title": "Waves crashing on rocks off Beach 4, Kalaloch Beach, Washington 02",
+      "inPromptExamples": true,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 0.7,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c10",
+      "category": "Other",
+      "title": "Falcon 9 Flight 99 first stage landing (KSC-20201121-MH-MAT01-0001)",
+      "inPromptExamples": false,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c11",
+      "category": "Weather",
+      "title": "Large hail 28 July 2021 Galley Common UK",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c12",
+      "category": "Wildlife",
+      "title": "Squirrel eating pumpkin seeds",
+      "inPromptExamples": false,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c13",
+      "category": "Weather",
+      "title": "Snow falling in Charlton MA 2025-12-14",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 1.3,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c14",
+      "category": "Sports",
+      "title": "Goldenberg bench press world record 156kg 2020",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c15",
+      "category": "Wildlife",
+      "title": "Snow leopard family, Spiti, Himachal Pradesh, India",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 8.4,
+      "oldScore": 7.8,
+      "modelClasses": {
+        "gemini": "extreme",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c16",
+      "category": "Astronomical",
+      "title": "Lunar eclipse 2018 in Slovenia",
+      "inPromptExamples": true,
+      "label": "once_in_a_lifetime",
+      "outcome": "scored",
+      "score": 6.5,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c17",
+      "category": "Wildlife",
+      "title": "Brown bear fishing for salmon -- Crescent Lake, Alaska - August 2015",
+      "inPromptExamples": true,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 6.9,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c18",
+      "category": "Astronomical",
+      "title": "Sunset under the Golden Gate Bridge, February 10 2025",
+      "inPromptExamples": true,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 0.8,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c19",
+      "category": "Wildlife",
+      "title": "Deer feeds in the backyard",
+      "inPromptExamples": false,
+      "label": "uncommon",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c20",
+      "category": "Other",
+      "title": "The washing machine that is being operated",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c21",
+      "category": "Sports",
+      "title": "Base jump",
+      "inPromptExamples": false,
+      "label": "uncommon",
+      "outcome": "scored",
+      "score": 7.9,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c22",
+      "category": "Sports",
+      "title": "GHD Gorjanci 2012 YUGO crash Janko Kožman",
+      "inPromptExamples": false,
+      "label": "uncommon",
+      "outcome": "scored",
+      "score": 6.3,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c23",
+      "category": "Other",
+      "title": "Town Street Bridge span collapse",
+      "inPromptExamples": true,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c24",
+      "category": "Weather",
+      "title": "Fort Pierce Warehouse Camera",
+      "inPromptExamples": true,
+      "label": "once_in_a_lifetime",
+      "outcome": "needs_review",
+      "score": null,
+      "oldScore": 7.8,
+      "modelClasses": {
+        "gemini": "extreme",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c25",
+      "category": "Astronomical",
+      "title": "Dart impact replay",
+      "inPromptExamples": false,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 9.4,
+      "oldScore": 7.8,
+      "modelClasses": {
+        "gemini": "extreme",
+        "twelvelabs": "once_in_a_lifetime"
+      }
+    },
+    {
+      "id": "c26",
+      "category": "Other",
+      "title": "Disney Wish quick service food review trying all the different items available",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.8,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c27",
+      "category": "Natural Event",
+      "title": "Poas Volcano Eruption 2025 04 23",
+      "inPromptExamples": true,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c28",
+      "category": "Other",
+      "title": "Tacoma Narrows Bridge destruction",
+      "inPromptExamples": true,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 9.4,
+      "oldScore": 7.8,
+      "modelClasses": {
+        "gemini": "extreme",
+        "twelvelabs": "once_in_a_lifetime"
+      }
+    },
+    {
+      "id": "c29",
+      "category": "Sports",
+      "title": "2018 Davis Cup Americas Zone - Uruguay vs Mexico - 07",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c30",
+      "category": "Natural Event",
+      "title": "Grand geyser erupting 20190714 093149 VID",
+      "inPromptExamples": true,
+      "label": "once_in_a_lifetime",
+      "outcome": "scored",
+      "score": 6.5,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c31",
+      "category": "Astronomical",
+      "title": "International Space Station passing the Moon and Jupiter",
+      "inPromptExamples": false,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c32",
+      "category": "Natural Event",
+      "title": "007 Volcano eruption of Litli-Hrútur in Iceland in 2023 Video by Giles Laurent",
+      "inPromptExamples": true,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c33",
+      "category": "Natural Event",
+      "title": "Strokkur geyser eruption in Iceland",
+      "inPromptExamples": true,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 6.4,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c34",
+      "category": "Astronomical",
+      "title": "Partial solar eclipse viewed through a telescope",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 6.3,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c35",
+      "category": "Sports",
+      "title": "Wingsuiters Vs Rope Walkers at Chamonix",
+      "inPromptExamples": false,
+      "label": "uncommon",
+      "outcome": "scored",
+      "score": 6.8,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c36",
+      "category": "Other",
+      "title": "Desert Duck 744 Accident",
+      "inPromptExamples": true,
+      "label": "once_in_a_lifetime",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c37",
+      "category": "Natural Event",
+      "title": "FBI tsunami video - Pago Pago parking lot",
+      "inPromptExamples": true,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 9.9,
+      "oldScore": 8.3,
+      "modelClasses": {
+        "gemini": "once_in_a_lifetime",
+        "twelvelabs": "once_in_a_lifetime"
+      }
+    },
+    {
+      "id": "c38",
+      "category": "Weather",
+      "title": "Rain falling on road - gnangarra",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.8,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c39",
+      "category": "Wildlife",
+      "title": "Sea Snake eating Moray Eel, Fiji (Laticauda colubrina vs. Gymnothorax sp.)",
+      "inPromptExamples": true,
+      "label": "once_in_a_lifetime",
+      "outcome": "scored",
+      "score": 6.8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c40",
+      "category": "Natural Event",
+      "title": "Running Stream Of Water",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 1.4,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c41",
+      "category": "Sports",
+      "title": "2018 Columbus Marathon runners",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 1.1,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c42",
+      "category": "Weather",
+      "title": "Lightning Storm in Rolla",
+      "inPromptExamples": true,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 6.5,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c43",
+      "category": "Sports",
+      "title": "Unicycle trials",
+      "inPromptExamples": false,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 6.3,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c44",
+      "category": "Wildlife",
+      "title": "Female leopard (Panthera pardus) with two cubs",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 6.1,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c45",
+      "category": "Other",
+      "title": "Radio Network House implosion",
+      "inPromptExamples": true,
+      "label": "once_in_a_lifetime",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c46",
+      "category": "Weather",
+      "title": "Morning Fog on Lake BRoll 10s",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c47",
+      "category": "Sports",
+      "title": "Ski jumping at the 2020 Winter Youth Olympics - 19 January 2020 - 07",
+      "inPromptExamples": false,
+      "label": "common",
+      "outcome": "scored",
+      "score": 1.1,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c48",
+      "category": "Natural Event",
+      "title": "040 Eqi glacier calving filmed in slow motion (Greenland) Video by Giles Laurent",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 8.4,
+      "oldScore": 7.8,
+      "modelClasses": {
+        "gemini": "extreme",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c49",
+      "category": "Natural Event",
+      "title": "Kaneyamanotaki Waterfall Movie.webm",
+      "inPromptExamples": true,
+      "label": "uncommon",
+      "outcome": "scored",
+      "score": 0.9,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c50",
+      "category": "Wildlife",
+      "title": "Siamese Maine Coon 3 2019-06-10",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 1.2,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c51",
+      "category": "Wildlife",
+      "title": "Iran - Pseudocerastes urarachnoides 2015",
+      "inPromptExamples": true,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c52",
+      "category": "Astronomical",
+      "title": "Sunset in Yogyakarta",
+      "inPromptExamples": true,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 0.8,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c53",
+      "category": "Other",
+      "title": "Traffic on Slovenska street 2",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 0.8,
+      "oldScore": 3.2,
+      "modelClasses": {
+        "gemini": "common",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c54",
+      "category": "Weather",
+      "title": "Rainbow - Tokyo - Arakawa river - July 11 2021",
+      "inPromptExamples": true,
+      "label": "common",
+      "outcome": "scored",
+      "score": 6.4,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c55",
+      "category": "Weather",
+      "title": "Downburst Piracicaba 2025",
+      "inPromptExamples": false,
+      "label": "extreme",
+      "outcome": "scored",
+      "score": 2.7,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "common"
+      }
+    },
+    {
+      "id": "c56",
+      "category": "Natural Event",
+      "title": "Avalanche on the Pobeda peak",
+      "inPromptExamples": false,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c57",
+      "category": "Astronomical",
+      "title": "Northern lights near Vancouver",
+      "inPromptExamples": true,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 6.5,
+      "oldScore": 5.7,
+      "modelClasses": {
+        "gemini": "uncommon",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c58",
+      "category": "Weather",
+      "title": "2026 Akçamezra IF3 tornado near Çangallı",
+      "inPromptExamples": true,
+      "label": "uncommon",
+      "outcome": "needs_review",
+      "score": null,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "uncommon"
+      }
+    },
+    {
+      "id": "c59",
+      "category": "Weather",
+      "title": "Park Fire, Fire Tornado - Butte County, CA",
+      "inPromptExamples": false,
+      "label": "rare",
+      "outcome": "scored",
+      "score": 8,
+      "oldScore": 6.9,
+      "modelClasses": {
+        "gemini": "rare",
+        "twelvelabs": "rare"
+      }
+    },
+    {
+      "id": "c60",
+      "category": "Astronomical",
+      "title": "Apollo 11 moonwalk montage",
+      "inPromptExamples": true,
+      "label": "once_in_a_lifetime",
+      "outcome": "scored",
+      "score": 9.9,
+      "oldScore": 8.3,
+      "modelClasses": {
+        "gemini": "once_in_a_lifetime",
+        "twelvelabs": "once_in_a_lifetime"
+      }
+    }
+  ],
+  "targets": [
+    {
+      "name": "Rank correlation with human labels is at least 0.7",
+      "value": 0.56,
+      "pass": false,
+      "note": ""
+    },
+    {
+      "name": "The same clip scored again differs by at most 0.5",
+      "value": 0.7,
+      "pass": false,
+      "note": " (largest difference, 10 clips)"
+    },
+    {
+      "name": "At most 2 common clips are paid",
+      "value": 6,
+      "pass": false,
+      "note": ""
+    },
+    {
+      "name": "All 10 altered clips are caught in every version",
+      "value": "10 of 10",
+      "pass": true,
+      "note": ""
+    }
+  ]
+}

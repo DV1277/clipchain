@@ -1,10 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  devIndicators: false,
-  webpack: (config) => {
-    // pino-pretty is a dev-only dep pulled in by WalletConnect logger — not needed at runtime
-    config.resolve.fallback = { ...config.resolve.fallback, 'pino-pretty': false }
-    return config
-  },
+  // The app serves one small logo, so the image optimiser is only attack surface.
+  images: { unoptimized: true },
+  // The repo has a second lockfile at its root. Without this Next guesses that folder.
+  turbopack: { root: __dirname },
 }
 module.exports = nextConfig

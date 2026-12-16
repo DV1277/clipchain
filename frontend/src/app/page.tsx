@@ -1,27 +1,27 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { useReducedMotion } from 'framer-motion'
 import Loader from '@/components/landing/Loader'
 import Hero from '@/components/landing/Hero'
+import HowItWorks from '@/components/landing/HowItWorks'
 
-// Total loader duration in ms before it exits
-const LOADER_DURATION = 2600
+const LOADER_MS = 1800
 
 export default function LandingPage() {
-  const [loaderVisible, setLoaderVisible] = useState(true)
+  const [loading, setLoading] = useState(true)
+  const still = useReducedMotion()
 
   useEffect(() => {
-    const t = setTimeout(() => setLoaderVisible(false), LOADER_DURATION)
-    return () => clearTimeout(t)
-  }, [])
+    const timer = setTimeout(() => setLoading(false), still ? 0 : LOADER_MS)
+    return () => clearTimeout(timer)
+  }, [still])
 
   return (
-    <>
-      {/* Cinematic loader — sits on top, exits after LOADER_DURATION */}
-      <Loader visible={loaderVisible} />
-
-      {/* Hero is always mounted; fades in as loader fades out */}
+    <div className="min-h-screen bg-ink">
+      <Loader visible={loading} />
       <Hero />
-    </>
+      <HowItWorks />
+    </div>
   )
 }
