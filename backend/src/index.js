@@ -1,107 +1,73 @@
-require('dotenv').config();
-const express = require('express');
-const cors = require('cors');
-const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
+const config = require('./config');
+const { openDatabase } = require('./db');
+const { migrate } = require('./db/migrate');
+const { getStorage } = require('./storage');
+const { getPayoutDriver } = require('./payout');
+const { createApp } = require('./app');
 
-const { initVultrStorage } = require('./services/vultr');
-const { initIndex } = require('./services/twelvelabs');
+const RETENTION_EVERY_MS = 6 * 60 * 60 * 1000;
+const SETTLE_EVERY_MS = 30 * 1000;
 
-const uploadRouter = require('./routes/upload');
-const clipsRouter = require('./routes/clips');
-const solanaRouter = require('./routes/solana');
-
-const app = express();
-const PORT = process.env.PORT || 3001;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
-
-// Ensure uploads directory exists
-const uploadsDir = path.join(__dirname, '../uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
+// Starts the job now and repeats it. A slow run is never overlapped.
+function repeat(name, job, everyMs) {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await job();
+    } catch (err) {
+      console.error(`[${name}]`, err.message);
+    } finally {
+      running = false;
+    }
+  };
+  tick();
+  return setInterval(tick, everyMs);
 }
 
-// CORS
-app.use(
-  cors({
-    origin: FRONTEND_URL,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-  })
-);
+async function main() {
+  const db = await openDatabase(config);
+  await migrate(db);
+  const storage = getStorage(config);
+  const payoutDriver = getPayoutDriver(config);
+  const analyzer = { ...require('./scoring/fingerprint'), ...require('./scoring') };
+  const app = createApp({ config, db, storage, payoutDriver, analyzer });
+  const { pipeline, claims, runRetention } = app.locals.services;
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+  if (config.env === 'production') {
+    if (storage.kind === 'local') console.warn('[server] S3_BUCKET is not set: videos are on local disk and will not survive a redeploy.');
+    if (db.kind === 'pglite') console.warn('[server] DATABASE_URL is not set: data is on local disk and will not survive a redeploy.');
+  }
+  if (!payoutDriver.address()) console.warn('[server] no payout key is configured: claims will be refused.');
 
-// Serve uploads folder for local fallback
-app.use('/uploads', express.static(uploadsDir));
+  const server = app.listen(config.port, () => {
+    console.log(`[server] port ${config.port}, ${config.solana.cluster}, ${payoutDriver.mode} payouts, ${db.kind}, ${storage.kind} storage`);
+  });
 
-// Configure multer
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadsDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    const ext = path.extname(file.originalname);
-    cb(null, `${uniqueSuffix}${ext}`);
-  },
+  const resumed = await pipeline.resume();
+  if (resumed) console.log(`[server] resumed ${resumed} unfinished clip(s)`);
+  const timers = [
+    repeat('claims', claims.settlePending, SETTLE_EVERY_MS),
+    repeat('retention', runRetention, RETENTION_EVERY_MS),
+  ];
+
+  // Unfinished clips stay in `processing` and pending claims keep their
+  // signature, so the next start picks both up.
+  const stop = () => {
+    timers.forEach(clearInterval);
+    setTimeout(() => process.exit(0), 10_000).unref();
+    server.close(async () => {
+      await db.close().catch(() => {});
+      process.exit(0);
+    });
+    server.closeIdleConnections();
+  };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
+}
+
+main().catch((err) => {
+  console.error('[server] could not start:', err.message);
+  process.exit(1);
 });
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 500 * 1024 * 1024 }, // 500MB
-  fileFilter: (req, file, cb) => {
-    const allowed = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/webm', 'video/x-matroska'];
-    if (allowed.includes(file.mimetype) || file.originalname.match(/\.(mp4|mov|avi|webm|mkv)$/i)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Only video files are allowed'));
-    }
-  },
-});
-
-// Attach multer to request for the upload route
-app.use((req, res, next) => {
-  req.upload = upload;
-  next();
-});
-
-// Apply multer middleware to upload route
-app.post('/api/upload', upload.single('video'), (req, res, next) => next());
-
-// Routes
-app.use('/api', uploadRouter);
-app.use('/api', clipsRouter);
-app.use('/api', solanaRouter);
-app.use('/api', require('./routes/presign'));
-app.use('/api', require('./routes/process'));
-
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-// Error handler
-app.use((err, req, res, next) => {
-  console.error('[Express Error]', err.message);
-  res.status(500).json({ error: err.message });
-});
-
-// Start server
-app.listen(PORT, () => {
-  console.log(`[Server] Clipchain backend running on port ${PORT}`);
-  console.log(`[Server] CORS enabled for ${FRONTEND_URL}`);
-
-  // Initialize services non-blocking
-  initVultrStorage()
-    .then(() => console.log('[Server] Vultr storage ready'))
-    .catch((err) => console.error('[Server] Vultr init error:', err.message));
-
-  initIndex()
-    .then((id) => console.log('[Server] TwelveLabs index ready:', id))
-    .catch((err) => console.error('[Server] TwelveLabs init error:', err.message));
-});
-
-module.exports = app;
