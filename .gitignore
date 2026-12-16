@@ -34,3 +34,22 @@ npm-debug.log*
 # Editor
 .vscode/
 .idea/
+
+# Local data and private files
+private/
+backend/data/
+backend/tmp/
+*.keypair.json
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Scoring evaluation downloads (only the manifest and results are tracked)
+eval/clips/
+eval/cache/
+
+# Anchor / Solana
+onchain/target/
+onchain/.anchor/
+onchain/node_modules/
+test-ledger/
