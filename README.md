@@ -8,7 +8,7 @@ Devnet is Solana's test network. **Devnet SOL has no cash value**, and Clipchain
 |---|---|
 | Live site | `TODO(launch)` |
 | Demo video | `TODO(launch)` |
-| Bounty program on devnet | Written, not deployed yet. Program ID: `TODO(launch)` |
+| Bounty program on devnet | [`Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR`](https://explorer.solana.com/address/Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR?cluster=devnet) |
 | Example payout on Solana Explorer | None yet: `TODO(launch)` |
 
 ## How a clip gets its score and payout

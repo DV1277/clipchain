@@ -94,7 +94,7 @@ The second line is the value for `TREASURY_SECRET_KEY`. Anyone who has it can sp
 
 Then send devnet SOL to the address from [faucet.solana.com](https://faucet.solana.com). It allows 2 requests every 8 hours. Each payout is between 0.036 and 0.1 SOL with the default settings.
 
-**Program mode** (`PAYOUT_MODE=program`) pays from the Anchor program's vault. It needs `ORACLE_SECRET_KEY` and `BOUNTY_PROGRAM_ID`. The program is written but not deployed yet, so use treasury mode for now.
+**Program mode** (`PAYOUT_MODE=program`) pays from the Anchor program's vault. It needs `ORACLE_SECRET_KEY` and `BOUNTY_PROGRAM_ID`. Clipchain's own program is live on devnet as `Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR`, but it only accepts payouts signed by its oracle key. To run your own copy, deploy it with your own keys first: see [onchain/README.md](../onchain/README.md#deploy-to-devnet).
 
 ## 5. Render (API)
 
