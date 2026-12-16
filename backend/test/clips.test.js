@@ -279,3 +279,13 @@ test('rate limits count the real client and ignore a forged address', async (t) 
   assert.equal(code(await send('9.9.9.9, 203.0.113.9, 172.64.0.1').expect(429)), 'rate_limited');
   await send('203.0.113.10, 172.64.0.1').expect(400);
 });
+
+test('a held demo clip is not promised a review by a person', async (t) => {
+  const h = await withApp(t);
+  const held = { outcome: 'needs_review', agreement: 'conflict' };
+  const demo = await h.submit(unique(held), null);
+  assert.equal(demo.status, 'needs_review');
+  assert.match(demo.message, /Demo clips are not reviewed/);
+  // With a wallet, the message from scoring is passed on unchanged.
+  assert.equal((await h.submit(unique(held), newWallet())).message, 'The models could not score this clip.');
+});

@@ -169,10 +169,16 @@ function createPipeline({ db, storage, analyzer, config, clock, logger }) {
          WHERE id = $1 AND status = 'processing'`,
         [clip.id, result.outcome, scored ? result.scoreX10 : null,
           result.receipt ? JSON.stringify(result.receipt) : null,
-          payout.lamports, payout.reason, scored ? null : result.message],
+          payout.lamports, payout.reason, scored ? null : messageFor(clip, result)],
       );
     });
   }
+
+  // Scoring does not know about demo mode, so its "a person needs to review
+  // this" would be a false promise here: demo clips are never reviewed.
+  const messageFor = (clip, result) => (clip.demo && result.outcome === 'needs_review' && result.receipt?.agreement !== 'single'
+    ? 'This clip has no score because the AI models could not settle it. Demo clips are not reviewed by a person.'
+    : result.message);
 
   const duplicateRejection = (duplicate) => new Rejection('duplicate', duplicate.kind === 'exact'
     ? 'This exact file has already been submitted.'

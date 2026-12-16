@@ -33,7 +33,10 @@ const config = {
   tmpDir: require('path').join(__dirname, '../tmp'),
 
   geminiApiKey: str('GEMINI_API_KEY'),
-  geminiModel: str('GEMINI_MODEL', 'gemini-3.8-flash'),
+  // Measured 16 Dec 2026: gemini-3.8-flash returned 503 or timed out on most video
+  // requests, while the flash-lite models answered in about 5 seconds.
+  geminiModel: str('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+  geminiFallbackModel: str('GEMINI_FALLBACK_MODEL', 'gemini-3.1-flash-lite'),
   twelvelabsApiKey: str('TWELVELABS_API_KEY'),
   twelvelabsModel: str('TWELVELABS_MODEL', 'pegasus1.6'),
 

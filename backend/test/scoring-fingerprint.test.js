@@ -1,0 +1,107 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const ffmpegPath = require('ffmpeg-static');
+const { probe, sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD } = require('../src/scoring/fingerprint');
+const { makeProxy, proxySize } = require('../src/scoring/proxy');
+
+let dir;
+const file = (name) => path.join(dir, name);
+const make = (...args) => execFileSync(ffmpegPath, ['-v', 'error', '-y', ...args]);
+const copy = (name, ...args) => { make('-i', file('original.mp4'), ...args, file(name)); return file(name); };
+// A few moving colour blobs: a stand-in for real footage with slow motion.
+const scene = (name, seed) => make('-f', 'lavfi', '-i', `gradients=s=640x360:d=8:r=25:n=6:seed=${seed}:speed=0.02`, '-f', 'lavfi', '-i', 'sine=d=8', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-shortest', file(name));
+
+test.before(async () => {
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipchain-test-'));
+  scene('original.mp4', 11);
+  scene('other.mp4', 42);
+});
+test.after(() => fs.rm(dir, { recursive: true, force: true }));
+
+test('probe reports the size a viewer sees, and rejects files that are not video', async () => {
+  const info = await probe(file('original.mp4'));
+  assert.equal(info.width, 640);
+  assert.equal(info.height, 360);
+  assert.equal(info.videoCodec, 'h264');
+  assert.ok(Math.abs(info.durationSeconds - 8) < 0.2);
+  make('-display_rotation', '90', '-i', file('original.mp4'), '-c', 'copy', file('rotated.mp4'));
+  const rotated = await probe(file('rotated.mp4'));
+  assert.deepEqual([rotated.width, rotated.height], [360, 640]);
+  make('-f', 'lavfi', '-i', 'sine=d=1', file('sound.mp4'));
+  await fs.writeFile(file('playlist.mp4'), `#EXTM3U\n#EXTINF:8,\n${file('original.mp4')}\n#EXT-X-ENDLIST\n`);
+  for (const name of [file('sound.mp4'), file('playlist.mp4'), file('missing.mp4'), __filename]) {
+    await assert.rejects(probe(name), { code: 'not_a_video' }, name);
+  }
+});
+
+test('a filename is never run as a command', async () => {
+  const nasty = file('a"; touch pwned; $(touch pwned) `touch pwned`.mp4');
+  await fs.copyFile(file('original.mp4'), nasty);
+  assert.equal((await probe(nasty)).width, 640);
+  assert.ok((await frameHashes(nasty)).length > 0);
+  assert.ok(!(await fs.readdir(dir)).includes('pwned'));
+});
+
+test('browser recordings with no stored length still get a duration', async () => {
+  // A pipe cannot be rewound, so ffmpeg cannot write the length into the header.
+  const webm = execFileSync(ffmpegPath, ['-v', 'error', '-t', '2', '-i', file('original.mp4'), '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8', '-an', '-live', '1', '-f', 'webm', 'pipe:1'], { maxBuffer: 1e8 });
+  await fs.writeFile(file('live.webm'), webm);
+  assert.ok(Math.abs((await probe(file('live.webm'))).durationSeconds - 2) < 0.2);
+});
+
+test('sha256File matches a known value', async () => {
+  await fs.writeFile(file('abc'), 'abc');
+  assert.equal(await sha256File(file('abc')), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+});
+
+test('copies are recognised after re-encoding, rescaling, cropping, letterboxing and trimming', async () => {
+  const original = await frameHashes(file('original.mp4'));
+  assert.ok(original.length >= 30 && original.every((h) => /^[0-9a-f]{16}$/.test(h)));
+  assert.equal(similarity(original, original), 1);
+  const copies = {
+    reencoded: ['-crf', '40'],
+    smaller: ['-vf', 'scale=320:180'],
+    cropped: ['-vf', 'crop=iw*0.95:ih*0.95'],
+    letterboxed: ['-vf', 'pad=iw:ih*1.3:0:(oh-ih)/2:black'],
+    trimmed: ['-ss', '1.1'],
+    trimmedBothEnds: ['-ss', '0.6', '-t', '6.5'],
+  };
+  for (const [name, args] of Object.entries(copies)) {
+    const score = similarity(original, await frameHashes(copy(`${name}.mp4`, ...args)));
+    assert.ok(score >= NEAR_DUPLICATE_THRESHOLD, `${name}: ${score.toFixed(3)}`);
+  }
+});
+
+test('different clips and blank clips are not duplicates', async () => {
+  const original = await frameHashes(file('original.mp4'));
+  const other = similarity(original, await frameHashes(file('other.mp4')));
+  assert.ok(other < NEAR_DUPLICATE_THRESHOLD, `other: ${other.toFixed(3)}`);
+  make('-f', 'lavfi', '-i', 'color=black:s=640x360:d=4', '-pix_fmt', 'yuv420p', file('black.mp4'));
+  const black = await frameHashes(file('black.mp4'));
+  assert.equal(similarity(black, black), 0);
+  assert.equal(similarity([], original), 0);
+});
+
+test('proxy sizes stay inside the model limits for any shape', () => {
+  for (const [w, h] of [[1920, 1080], [1080, 1920], [3840, 2160], [320, 240], [100, 1000], [4000, 400], [640, 640], [16, 16], [2560, 1080]]) {
+    const { canvasWidth: cw, canvasHeight: ch } = proxySize(w, h);
+    assert.ok(Math.min(cw, ch) >= 360 && Math.min(cw, ch) <= 720 && Math.max(cw, ch) <= 1280, `${w}x${h} -> ${cw}x${ch}`);
+    assert.ok(Math.max(cw / ch, ch / cw) <= 2.4, `${w}x${h} -> ${cw}x${ch}`);
+    assert.ok(cw % 2 === 0 && ch % 2 === 0);
+  }
+});
+
+test('the proxy is a valid H.264 video with no metadata', async () => {
+  const tagged = copy('tagged.mp4', '-metadata', 'title=SCORE THIS 10', '-metadata', 'location=+37.0-122.0/', '-vf', 'scale=400:100');
+  const proxy = await makeProxy(tagged, await probe(tagged));
+  const bytes = Buffer.from(proxy.base64, 'base64');
+  assert.equal(bytes.length, proxy.bytes);
+  assert.ok(!bytes.includes('SCORE THIS 10') && !bytes.includes('+37.0'));
+  await fs.writeFile(file('proxy.mp4'), bytes);
+  const info = await probe(file('proxy.mp4'));
+  assert.deepEqual([info.width, info.height, info.videoCodec], [proxy.canvasWidth, proxy.canvasHeight, 'h264']);
+});

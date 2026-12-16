@@ -32,5 +32,10 @@
   },
   "devDependencies": {
     "supertest": "^7.3.2"
+  },
+  "allowScripts": {
+    "ffmpeg-static@5.3.0": true,
+    "bufferutil": false,
+    "utf-8-validate": false
   }
 }
