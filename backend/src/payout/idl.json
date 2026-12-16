@@ -1,0 +1,673 @@
+{
+  "address": "Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR",
+  "metadata": {
+    "name": "clipchain_bounty",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Pays devnet SOL bounties for scored clips, at most once per clip"
+  },
+  "instructions": [
+    {
+      "name": "initialize",
+      "docs": [
+        "Creates the config. Only the upgrade authority can call it, so nobody",
+        "can make themselves admin between deployment and setup."
+      ],
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "Recorded only for its bump. Fund it with a plain SOL transfer."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "program",
+          "address": "Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR"
+        },
+        {
+          "name": "program_data"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "BountyParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "pay_bounty",
+      "docs": [
+        "Pays the bounty for one clip. The caller gives a score, never an amount."
+      ],
+      "discriminator": [
+        62,
+        122,
+        205,
+        103,
+        205,
+        81,
+        250,
+        111
+      ],
+      "accounts": [
+        {
+          "name": "oracle",
+          "docs": [
+            "Pays the transaction fee and the claim account's rent."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "claim",
+          "docs": [
+            "`init` fails if this account exists: that is the double-payment guard."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  97,
+                  105,
+                  109
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "clip_hash"
+              }
+            ]
+          }
+        },
+        {
+          "name": "recipient",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "clip_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "score_x10",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "set_paused",
+      "discriminator": [
+        91,
+        60,
+        125,
+        192,
+        176,
+        225,
+        166,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "update_config",
+      "docs": [
+        "Replaces the oracle key and every payout setting."
+      ],
+      "discriminator": [
+        29,
+        158,
+        252,
+        191,
+        10,
+        83,
+        219,
+        99
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "BountyParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "docs": [
+        "Returns vault SOL to the admin. Works while paused."
+      ],
+      "discriminator": [
+        183,
+        18,
+        70,
+        156,
+        148,
+        109,
+        161,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "lamports",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Claim",
+      "discriminator": [
+        155,
+        70,
+        22,
+        176,
+        123,
+        215,
+        246,
+        102
+      ]
+    },
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "BountyPaid",
+      "discriminator": [
+        60,
+        72,
+        10,
+        171,
+        122,
+        59,
+        238,
+        148
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotUpgradeAuthority",
+      "msg": "Only the program's upgrade authority can initialize the config"
+    },
+    {
+      "code": 6001,
+      "name": "NotAdmin",
+      "msg": "Only the admin can do this"
+    },
+    {
+      "code": 6002,
+      "name": "NotOracle",
+      "msg": "Only the oracle can pay bounties"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidConfig",
+      "msg": "Config values are out of range"
+    },
+    {
+      "code": 6004,
+      "name": "Paused",
+      "msg": "Payouts are paused"
+    },
+    {
+      "code": 6005,
+      "name": "ScoreOutOfRange",
+      "msg": "Score must be between 0 and 100 (tenths of a point)"
+    },
+    {
+      "code": 6006,
+      "name": "ScoreBelowMinimum",
+      "msg": "Score is below the minimum for a bounty"
+    },
+    {
+      "code": 6007,
+      "name": "ZeroPayout",
+      "msg": "The bounty works out at zero lamports"
+    },
+    {
+      "code": 6008,
+      "name": "DailyCapReached",
+      "msg": "The daily payout cap has been reached"
+    },
+    {
+      "code": 6009,
+      "name": "VaultTooLow",
+      "msg": "The vault does not hold enough SOL"
+    },
+    {
+      "code": 6010,
+      "name": "RecipientNotWallet",
+      "msg": "Recipient must be a plain wallet, not a program, PDA or program-owned account"
+    },
+    {
+      "code": 6011,
+      "name": "RecipientBelowRent",
+      "msg": "The bounty is too small to open the recipient's empty account"
+    },
+    {
+      "code": 6012,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "BountyPaid",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "clip_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "claim",
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "score_x10",
+            "type": "u8"
+          },
+          {
+            "name": "lamports",
+            "type": "u64"
+          },
+          {
+            "name": "paid_at",
+            "type": "i64"
+          },
+          {
+            "name": "paid_today_lamports",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BountyParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "oracle",
+            "type": "pubkey"
+          },
+          {
+            "name": "coefficient_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "min_score_x10",
+            "type": "u8"
+          },
+          {
+            "name": "max_payout_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "daily_cap_lamports",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Claim",
+      "docs": [
+        "One per clip, forever. There is no instruction that closes a claim, so a",
+        "clip hash can never be paid twice."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "lamports",
+            "type": "u64"
+          },
+          {
+            "name": "paid_at",
+            "type": "i64"
+          },
+          {
+            "name": "score_x10",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "docs": [
+              "Can change settings, pause and withdraw. Set once, at initialize."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "oracle",
+            "docs": [
+              "The backend key that reports scores. Signs and pays fees for payouts."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "coefficient_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "max_payout_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "daily_cap_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "day",
+            "docs": [
+              "Days since the Unix epoch (UTC) that `paid_today_lamports` refers to."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "paid_today_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "min_score_x10",
+            "type": "u8"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "CLAIM_SEED",
+      "type": "bytes",
+      "value": "[99, 108, 97, 105, 109]"
+    },
+    {
+      "name": "CONFIG_SEED",
+      "type": "bytes",
+      "value": "[99, 111, 110, 102, 105, 103]"
+    },
+    {
+      "name": "VAULT_SEED",
+      "type": "bytes",
+      "value": "[118, 97, 117, 108, 116]"
+    }
+  ]
+}

@@ -166,7 +166,9 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
         `UPDATE claims SET status = 'failed', error = $2 WHERE id = $1 AND status = 'pending' AND signature IS NULL`,
         [claimRow.id, err.message],
       );
-      throw errors.unavailable();
+      // The on-chain program can refuse for a reason the user should hear.
+      const specific = { already_claimed: errors.alreadyClaimed, daily_cap_reached: errors.dailyCap, not_eligible: () => errors.notEligible(err.message) };
+      throw (specific[err.code] || errors.unavailable)();
     }
 
     const { rows } = await db.query(
