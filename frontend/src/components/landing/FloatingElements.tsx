@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { motion, MotionValue, useTransform } from 'framer-motion'
+import { motion, MotionValue, useReducedMotion, useTransform } from 'framer-motion'
 
 /* ── Matrix rain canvas ─────────────────────────────────── */
 function MatrixRain() {
@@ -9,7 +9,7 @@ function MatrixRain() {
 
   useEffect(() => {
     const canvas = ref.current
-    if (!canvas) return
+    if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const ctx = canvas.getContext('2d')!
     let raf: number
 
@@ -60,6 +60,7 @@ function MatrixRain() {
 
 /* ── Background glow orbs (far layer) ──────────────────── */
 function GlowOrbs({ x, y }: { x: MotionValue<number>; y: MotionValue<number> }) {
+  const still = useReducedMotion()
   const ox = useTransform(x, (v) => v * 0.012)
   const oy = useTransform(y, (v) => v * 0.012)
 
@@ -88,7 +89,7 @@ function GlowOrbs({ x, y }: { x: MotionValue<number>; y: MotionValue<number> }) 
             translateX: ox,
             translateY: oy,
           }}
-          animate={{ scale: [1, 1.08, 1], opacity: [o.opacity, o.opacity * 1.4, o.opacity] }}
+          animate={still ? undefined : { scale: [1, 1.08, 1], opacity: [o.opacity, o.opacity * 1.4, o.opacity] }}
           transition={{ duration: 7 + i * 2, repeat: Infinity, delay: o.delay, ease: 'easeInOut' }}
         />
       ))}
@@ -148,6 +149,7 @@ function ParticleDot({
   x: MotionValue<number>
   y: MotionValue<number>
 }) {
+  const still = useReducedMotion()
   const px = useTransform(x, (v) => v * p.depth)
   const py = useTransform(y, (v) => v * p.depth)
 
@@ -164,7 +166,7 @@ function ParticleDot({
         translateY: py,
         boxShadow: `0 0 ${p.size * 3}px ${p.color}`,
       }}
-      animate={{ opacity: [0.3, 0.9, 0.3] }}
+      animate={still ? { opacity: 0.6 } : { opacity: [0.3, 0.9, 0.3] }}
       transition={{
         duration: 3 + (p.id % 3),
         repeat: Infinity,

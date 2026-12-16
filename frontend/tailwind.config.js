@@ -1,30 +1,23 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: [
-    './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/components/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/app/**/*.{js,ts,jsx,tsx,mdx}',
-  ],
+  content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        bg: '#1c1f1a',
-        card: '#252822',
-        border: '#3a3f35',
-        green: {
-          accent: '#7ab83e',
-          button: '#4a7a20',
-          dark: '#2a3d10',
-        },
-        text: {
-          secondary: '#9aaa8a',
-        },
-        orange: {
-          badge: '#d97706',
-        },
+        ink: '#0b0b0f',
+        panel: '#08080c',
+        cyan: '#22d3ee',
+        lime: '#86c74a',
+        // Body copy and quiet labels. Both pass WCAG AA on the ink background.
+        soft: '#c6cbd4',
+        mute: '#9ca4b1',
+        warn: '#fbbf24',
+        danger: '#fca5a5',
       },
       fontFamily: {
-        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+        display: ['var(--font-orbitron)', 'sans-serif'],
+        sans: ['var(--font-space-grotesk)', 'system-ui', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
       },
     },
   },

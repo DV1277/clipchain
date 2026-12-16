@@ -16,21 +16,16 @@ const orbitron = Orbitron({
 })
 
 export const metadata: Metadata = {
-  title: 'Clipchain — AI Video Bounty Network',
-  description: 'Upload video clips, AI detects rare events, SOL bounties paid automatically',
+  title: 'Clipchain: AI-scored video bounties on Solana devnet',
+  description:
+    'Upload a short clip you filmed. Two AI models score how rare the moment is, show you why, and the score pays a bounty in devnet SOL.',
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${spaceGrotesk.variable} ${orbitron.variable}`}>
-      <body style={{ backgroundColor: '#1c1f1a', minHeight: '100vh' }}>
-        <WalletContextProvider>
-          {children}
-        </WalletContextProvider>
+      <body>
+        <WalletContextProvider>{children}</WalletContextProvider>
       </body>
     </html>
   )
