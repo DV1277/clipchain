@@ -31,7 +31,7 @@ stateDiagram-v2
 2. The browser uploads straight to the bucket. In local development it uploads to the API.
 3. The browser sends the title, category, optional location and wallet. A `null` wallet means demo mode.
 4. The server checks the real file size and the daily limits, then queues the clip.
-5. It downloads the clip, checks that it is a video of 60 seconds or less, fingerprints it and looks for duplicates. Only then does it call the AI models.
+5. It downloads the clip, checks that it is a video of 60 seconds or less, fingerprints it and looks for duplicates. Only then does it call the AI models. If the main Gemini model fails, a second Gemini model is tried before Gemini counts as unavailable.
 6. The website checks the clip every 2 seconds until it is finished.
 
 If the server restarts, unfinished clips continue. After three attempts a clip is marked as `error`.
@@ -96,7 +96,7 @@ This has been tested on the embedded database only. The locks use standard Postg
 
 **Program.** The server sends the clip's hash and score to the bounty program. The program works out the amount itself and pays from its vault. It creates one claim account per clip hash, so a second payment for the same hash fails on chain. It also enforces the minimum score, the maximum payout and a daily cap, and the admin can pause it or withdraw.
 
-The program is written and has tests, but it is **not deployed yet**.
+The program is written and has tests, but it is **not deployed yet**. On 16 December 2026 the whole flow ran on a local Solana validator with the live AI models. Two public-domain NASA clips scored 8.1 and 6.9, the program paid each the exact amount, and a second claim was refused. That was a local test, not a devnet payout.
 
 The formula exists in both `backend/src/payout/formula.js` and the program. Before paying, the server compares the two amounts and refuses if they differ.
 
@@ -108,7 +108,7 @@ Two clips match if their files are identical (SHA-256) or their frame fingerprin
 |---|---|
 | Scored, with a wallet | Yes, even if the score was too low to be paid |
 | Rejected by a person | Yes |
-| Held for review | Yes, unless it was held only because one model was unavailable |
+| Held for review | Yes, unless it was held only because Gemini or TwelveLabs was unavailable |
 | Demo, failed, unscorable or itself a duplicate | No |
 
 Without this, the same file could be sent again and again until it scored higher. Demo clips are not checked, so trying a clip without a wallet does not cost you the bounty.

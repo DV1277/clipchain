@@ -10,6 +10,8 @@ The server makes a small MP4 copy with no metadata: at most 720 lines on the sho
 
 ## 2. Two separate answers
 
+The defaults are `gemini-3.5-flash-lite` and TwelveLabs `pegasus1.6`. If the first Gemini model fails or is overloaded, `gemini-3.1-flash-lite` is asked instead. The two can judge a clip differently, so the receipt names the model that answered.
+
 Gemini and TwelveLabs get the same question, and neither sees the other's answer. Each returns:
 
 - what it can see or hear that supports its answer (its evidence)
@@ -39,13 +41,13 @@ An answer with missing or invalid fields is thrown away. It is never replaced wi
 | Same class | Scored |
 | One class apart | Scored, weighted towards the lower class |
 | Two or more classes apart | Held for review |
-| Only one model answered | Held for review |
+| Only Gemini or only TwelveLabs answered, after retries and the Gemini fallback | Held for review |
 | Either model doubts the clip is original footage | Held for review |
 | Neither model answered | No score |
 
 Held clips are never paid automatically. Demo clips are not reviewed, so a held demo clip stays without a score. A person can approve a clip with a score, or reject it. The receipt then says that a person decided.
 
-If a clip was held only because one model was unavailable, the same file can be submitted again.
+If a clip was held only because Gemini or TwelveLabs was unavailable, the same file can be submitted again.
 
 ## 4. The maths
 

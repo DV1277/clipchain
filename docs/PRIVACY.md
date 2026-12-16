@@ -37,6 +37,8 @@ Both receive a smaller copy of the clip with its metadata removed, such as GPS l
 
 ### Google (Gemini API)
 
+If the main Gemini model fails, the same copy is sent to a second Gemini model. Both are covered by the terms below.
+
 - On the **paid** tier, Google says it does not use prompts or responses to improve its products. It logs them for a limited time to detect abuse.
 - On the **free** tier, Google may use the content to improve its products, and people may review it.
 - Google says it keeps prompts and outputs for 55 days for abuse monitoring.
