@@ -9,7 +9,7 @@ Devnet is Solana's test network. **Devnet SOL has no cash value**, and Clipchain
 | Live site | `TODO(launch)` |
 | Demo video | `TODO(launch)` |
 | Bounty program on devnet | [`Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR`](https://explorer.solana.com/address/Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR?cluster=devnet) |
-| Example payout on Solana Explorer | None yet: `TODO(launch)` |
+| Example payout on Solana Explorer | [0.06561 devnet SOL for a score of 8.1](https://explorer.solana.com/tx/4G2HzkvhJGU1aBR5smFRnUh28edUxaz7G55YJREK1ZpJBmcfXubU7WZDkZwze2QoidjsAqkScLQ4jVnr6KmxQfU9?cluster=devnet), for a NASA test clip |
 
 ## How a clip gets its score and payout
 

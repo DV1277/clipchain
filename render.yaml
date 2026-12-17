@@ -46,13 +46,14 @@ services:
         value: devnet
       - key: SOLANA_RPC_URL
         value: https://api.devnet.solana.com
+      # Pays from the on-chain program's vault. To use your own program, change
+      # the id below. To pay from a plain wallet instead, set PAYOUT_MODE to
+      # treasury and add TREASURY_SECRET_KEY.
       - key: PAYOUT_MODE
-        value: treasury
-      - key: TREASURY_SECRET_KEY
-        sync: false
-      - key: ORACLE_SECRET_KEY
-        sync: false
+        value: program
       - key: BOUNTY_PROGRAM_ID
+        value: Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR
+      - key: ORACLE_SECRET_KEY
         sync: false
       - key: BOUNTY_COEFFICIENT_LAMPORTS
         value: "1000000"
