@@ -13,7 +13,7 @@ You will collect these values as you go. Keep them in a password manager, not in
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | 1 |
 | `DATABASE_URL` | 2 |
 | `GEMINI_API_KEY`, `TWELVELABS_API_KEY` | 3 |
-| `TREASURY_SECRET_KEY` (or `ORACLE_SECRET_KEY` and `BOUNTY_PROGRAM_ID`) | 4 |
+| `ORACLE_SECRET_KEY` (or `TREASURY_SECRET_KEY` in treasury mode) | 4 |
 | API address (`https://....onrender.com`) | 5 |
 | Website address | 6 |
 
@@ -84,7 +84,11 @@ The free plan sleeps after 5 minutes without queries and wakes on the next one. 
 
 ## 4. Solana devnet wallet
 
-**Treasury mode** (`PAYOUT_MODE=treasury`) pays with a plain transfer from a wallet. Make a new wallet that is only used for this. From the `backend` folder, after `npm install`:
+**Program mode** (`PAYOUT_MODE=program`) is what `render.yaml` uses. It pays from the Anchor program's vault and needs `ORACLE_SECRET_KEY` and `BOUNTY_PROGRAM_ID`. Clipchain's own program is live on devnet as `Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR`, but it only accepts payouts signed by its oracle key. To run your own copy, deploy it with your own keys first: see [onchain/README.md](../onchain/README.md#deploy-to-devnet).
+
+The vault pays the bounties and the oracle wallet pays the fees, so both need devnet SOL. Check them with `node onchain/scripts/status.js`.
+
+**Treasury mode** (`PAYOUT_MODE=treasury`) is the simpler alternative if you have no program. It pays with a plain transfer from a wallet. Make a new wallet that is only used for this. From the `backend` folder, after `npm install`:
 
 ```bash
 node -e 'const {Keypair}=require("@solana/web3.js");const k=Keypair.generate();console.log("address:",k.publicKey.toBase58());console.log("secret:",JSON.stringify([...k.secretKey]))'
@@ -94,8 +98,6 @@ The second line is the value for `TREASURY_SECRET_KEY`. Anyone who has it can sp
 
 Then send devnet SOL to the address from [faucet.solana.com](https://faucet.solana.com). It allows 2 requests every 8 hours. Each payout is between 0.036 and 0.1 SOL with the default settings.
 
-**Program mode** (`PAYOUT_MODE=program`) pays from the Anchor program's vault. It needs `ORACLE_SECRET_KEY` and `BOUNTY_PROGRAM_ID`. Clipchain's own program is live on devnet as `Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR`, but it only accepts payouts signed by its oracle key. To run your own copy, deploy it with your own keys first: see [onchain/README.md](../onchain/README.md#deploy-to-devnet).
-
 ## 5. Render (API)
 
 1. Push the repo to GitHub.
@@ -104,7 +106,7 @@ Then send devnet SOL to the address from [faucet.solana.com](https://faucet.sola
 4. Render asks for each secret. Fill them in from your list. For values you do not have yet:
    - `FRONTEND_URL`: use `http://localhost:3000` for now. You will fix it in step 6.
    - `PUBLIC_API_URL`: leave empty. It is only used when clips are stored on local disk.
-   - `ORACLE_SECRET_KEY` and `BOUNTY_PROGRAM_ID`: leave empty in treasury mode. `TREASURY_SECRET_KEY`: leave empty in program mode.
+   - `ORACLE_SECRET_KEY`: the key that your program accepts payouts from. `render.yaml` uses program mode and already contains the id of Clipchain's own program, so change that id if you deployed your own. For treasury mode, edit `render.yaml` as its comment says.
 5. Select **Deploy Blueprint**.
 6. When it is live, open `https://YOUR-API.onrender.com/api/health`. You should see `"database":"ok"` and `"cluster":"devnet"`.
 
