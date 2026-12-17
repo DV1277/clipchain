@@ -4,7 +4,7 @@ A Solana program that pays a bounty in devnet SOL for a scored clip, at most onc
 
 **This program is unaudited and for devnet only.** Do not use it with real funds. The backend and the scripts here refuse to run against mainnet.
 
-Program id: `Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR`. An id in this file does not mean the program is live: run `scripts/status.js` to see its state on a cluster.
+Program id: [`Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR`](https://explorer.solana.com/address/Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR?cluster=devnet), deployed to devnet on 16 December 2026. Run `scripts/status.js` to see its current settings, vault balance and claims.
 
 ## How it works
 

@@ -8,7 +8,7 @@
 | Clip storage | `backend/src/storage/` | Any S3-compatible bucket, or local disk when `S3_BUCKET` is empty |
 | Scoring | `backend/src/scoring/` | ffmpeg, Gemini, TwelveLabs |
 | Payouts | `backend/src/payout/` | Solana transfer, or the bounty program |
-| Bounty program | `onchain/` | Rust, Anchor. Written, not deployed yet |
+| Bounty program | `onchain/` | Rust, Anchor. Deployed on devnet |
 
 The API is one process. It also runs the scoring queue (two clips at a time), settles payouts every 30 seconds and deletes expired clips every 6 hours.
 
@@ -96,7 +96,7 @@ This has been tested on the embedded database only. The locks use standard Postg
 
 **Program.** The server sends the clip's hash and score to the bounty program. The program works out the amount itself and pays from its vault. It creates one claim account per clip hash, so a second payment for the same hash fails on chain. It also enforces the minimum score, the maximum payout and a daily cap, and the admin can pause it or withdraw.
 
-The program is written and has tests, but it is **not deployed yet**. On 16 December 2026 the whole flow ran on a local Solana validator with the live AI models. Two public-domain NASA clips scored 8.1 and 6.9, the program paid each the exact amount, and a second claim was refused. That was a local test, not a devnet payout.
+The program was deployed to devnet on 16 December 2026 as [`Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR`](https://explorer.solana.com/address/Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR?cluster=devnet). **It has not made a public payout yet.** Earlier that day the whole flow ran on a local Solana validator with the live AI models. Two public-domain NASA clips scored 8.1 and 6.9, the program paid each the exact amount, and a second claim was refused. That was a local test, not a devnet payout.
 
 The formula exists in both `backend/src/payout/formula.js` and the program. Before paying, the server compares the two amounts and refuses if they differ.
 
