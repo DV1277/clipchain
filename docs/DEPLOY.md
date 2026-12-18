@@ -114,6 +114,8 @@ Good to know:
 
 - Render only asks for the secrets once. Later changes are made in the service's **Environment** page.
 - `render.yaml` uses `0.5c-512mb`, the smallest paid plan. The free plan sleeps after 15 minutes without traffic and takes about a minute to wake.
+- Converting video is the slowest part. In a container with that plan's limits, a 60-second 1080p clip took about 3 minutes and a 15-second 4K clip about 3 minutes, using up to 408 MB. Render's processors may be slower than the laptop this was measured on. If clips take too long, or the service restarts because it ran out of memory, change `plan` to `1c-2g` ($25 a month, billed by the second), which took about half the time.
+- Clips are converted one at a time with one thread, which is what keeps memory low. On a server with more processors, raise `VIDEO_THREADS`.
 - Deploys wait for CI to pass (`autoDeployTrigger: checksPass`).
 - Outbound traffic is limited to 5 GB a month on the Hobby workspace, then $0.15 per GB. The API sends a small copy of each clip to both AI providers, at most about 16 MB in total for a 30-second clip.
 

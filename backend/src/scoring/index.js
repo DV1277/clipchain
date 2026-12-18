@@ -22,7 +22,10 @@ async function analyzeClip({ filePath, declaredCategory, onStage }, deps = {}) {
   } catch (err) {
     console.error(`[scoring] could not prepare the clip: ${err.message}`);
     await Promise.all([report('twelvelabs', 'error'), report('gemini', 'error'), report('scoring', 'skipped')]);
-    return { outcome: 'unscorable', scoreX10: null, receipt: null, message: 'This video could not be read, so it has no score. Try exporting it again as MP4.' };
+    const message = err.interrupted
+      ? 'This video was too much for our server to convert, so it has no score. Try a shorter clip, or one recorded in 1080p.'
+      : 'This video could not be read, so it has no score. Try exporting it again as MP4.';
+    return { outcome: 'unscorable', scoreX10: null, receipt: null, message };
   }
 
   const ask = async (stage, model) => {

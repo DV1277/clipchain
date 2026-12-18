@@ -68,7 +68,7 @@ See [why the signature is saved first](ARCHITECTURE.md#claims-and-why-the-signat
 ### Attacks on the server
 
 **In place:**
-- Filenames are made by the server. ffmpeg runs without a shell, with a time limit, and can only open local video files.
+- Filenames are made by the server. ffmpeg runs without a shell, one file at a time, with a time limit, and can only open local video files.
 - The API never fetches an address sent by a user.
 - Upload links expire after 10 minutes and are tied to a size and type. The real size is checked again.
 - Every field is validated and responses are JSON only.
