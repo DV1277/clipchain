@@ -104,7 +104,7 @@ The formula exists in both `backend/src/payout/formula.js` and the program. Befo
 
 ## Duplicate rules
 
-Two clips match if their files are identical (SHA-256) or their frame fingerprints are at least 80% similar.
+Two clips match if their files are identical (SHA-256) or their frame fingerprints are at least 85% similar.
 
 | Earlier clip | Blocks a new copy? |
 |---|---|
