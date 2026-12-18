@@ -8,7 +8,7 @@ const { STAGE_NAMES } = require('./view');
 
 const CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
-const ANALYSIS_TIMEOUT_MS = 10 * 60 * 1000;
+const ANALYSIS_TIMEOUT_MS = 15 * 60 * 1000; // converting waits its turn, so this covers two conversions and both models
 const STALE_TMP_MS = 60 * 60 * 1000;
 const TRY_AGAIN = 'Something went wrong on our side while processing this clip. Nothing was paid. Please upload it again.';
 

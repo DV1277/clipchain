@@ -1,7 +1,7 @@
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
-const { ffmpeg, inputArgs } = require('./media');
+const { ffmpeg, inputArgs, threads } = require('./media');
 
 // Limits from the TwelveLabs analyze docs: at least 360x360, aspect ratio
 // between 1:2.4 and 2.4:1. The ratio used here leaves room for rounding.
@@ -39,16 +39,16 @@ async function makeProxy(filePath, { width, height }) {
   try {
     const size = proxySize(width, height);
     await ffmpeg([
-      ...inputArgs(filePath),
+      ...threads, ...inputArgs(filePath),
       '-t', String(MAX_PROXY_SECONDS),
       '-map', '0:V:0', '-map', '0:a:0?', '-sn', '-dn',
       '-map_metadata', '-1', '-map_chapters', '-1', '-fflags', '+bitexact',
       '-vf', `scale=${size.width}:${size.height},pad=${size.canvasWidth}:${size.canvasHeight}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p`,
       '-fpsmax', '30',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-maxrate', '1500k', '-bufsize', '3000k',
+      '-c:v', 'libx264', ...threads, '-preset', 'veryfast', '-crf', '26', '-maxrate', '1500k', '-bufsize', '3000k',
       '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-ar', '44100',
       '-movflags', '+faststart', '-y', outPath,
-    ], { timeoutMs: 150_000 });
+    ], { timeoutMs: 6 * 60_000 });
     const data = await fs.readFile(outPath);
     if (data.length > MAX_PROXY_BYTES) throw new Error(`the normalised copy is too large (${data.length} bytes)`);
     return { base64: data.toString('base64'), mimeType: 'video/mp4', bytes: data.length, ...size };

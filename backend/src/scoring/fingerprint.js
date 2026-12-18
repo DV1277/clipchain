@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const { pipeline } = require('stream/promises');
-const { ffmpeg, ffprobe, inputArgs } = require('./media');
+const { ffmpeg, ffprobe, inputArgs, threads } = require('./media');
 
 const FRAMES_PER_SECOND = 4; // a trimmed copy is never more than 1/8 s out of step
 const MAX_FRAMES = 260; // 65 s, just over the 60 s clip limit
@@ -88,11 +88,12 @@ async function frameHashes(filePath) {
   let raw;
   try {
     raw = await ffmpeg(
-      [...inputArgs(filePath), '-map', '0:V:0', '-vf', `fps=${FRAMES_PER_SECOND},scale=${GRID}:${GRID}:flags=area,format=gray`,
+      [...threads, ...inputArgs(filePath), '-map', '0:V:0', '-vf', `fps=${FRAMES_PER_SECOND},scale=${GRID}:${GRID}:flags=area,format=gray`,
         '-frames:v', String(MAX_FRAMES), '-f', 'rawvideo', 'pipe:1'],
-      { timeoutMs: 90_000, encoding: 'buffer' },
+      { timeoutMs: 4 * 60_000, encoding: 'buffer' },
     );
   } catch (err) {
+    if (err.interrupted) throw err;
     throw notAVideo(err.message);
   }
   const size = GRID * GRID;

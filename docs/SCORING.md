@@ -90,7 +90,7 @@ These are the default settings. The calculated scores stop at 9.9. A reviewer ca
 
 ## Duplicates
 
-A clip is compared with earlier ones in two ways. SHA-256 catches the same file. For edited copies, the server takes four frames a second, turns each into a 64-bit fingerprint and compares the sequences. A match of 80% or more counts as a duplicate. [ARCHITECTURE.md](ARCHITECTURE.md#duplicate-rules) lists which earlier clips count.
+A clip is compared with earlier ones in two ways. SHA-256 catches the same file. For edited copies, the server takes four frames a second, turns each into a 64-bit fingerprint and compares the sequences. A match of 85% or more counts as a duplicate. [ARCHITECTURE.md](ARCHITECTURE.md#duplicate-rules) lists which earlier clips count.
 
 ## Results
 

@@ -7,6 +7,8 @@ const { execFileSync } = require('node:child_process');
 const ffmpegPath = require('ffmpeg-static');
 const { probe, sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD } = require('../src/scoring/fingerprint');
 const { makeProxy, proxySize } = require('../src/scoring/proxy');
+const { ffmpeg } = require('../src/scoring/media');
+const { analyzeClip } = require('../src/scoring');
 
 let dir;
 const file = (name) => path.join(dir, name);
@@ -104,4 +106,21 @@ test('the proxy is a valid H.264 video with no metadata', async () => {
   await fs.writeFile(file('proxy.mp4'), bytes);
   const info = await probe(file('proxy.mp4'));
   assert.deepEqual([info.width, info.height, info.videoCodec], [proxy.canvasWidth, proxy.canvasHeight, 'h264']);
+});
+
+test('conversions run one at a time, and one that is cut off does not block the next', async () => {
+  const order = [];
+  const endless = ffmpeg(['-f', 'lavfi', '-i', 'testsrc2=s=64x64', '-f', 'null', '-'], { timeoutMs: 300 });
+  const short = ffmpeg(['-f', 'lavfi', '-i', 'testsrc2=s=64x64:d=0.1', '-f', 'null', '-'], { timeoutMs: 20_000 });
+  await Promise.all([
+    assert.rejects(endless, { interrupted: true }).then(() => order.push('cut off')),
+    short.then(() => order.push('finished')),
+  ]);
+  assert.deepEqual(order, ['cut off', 'finished']);
+});
+
+test('a conversion the server could not finish is not blamed on the video', async () => {
+  const answer = async (err) => (await analyzeClip({ filePath: 'x' }, { prepare: async () => { throw err; } })).message;
+  assert.match(await answer(Object.assign(new Error('timed out'), { interrupted: true })), /shorter clip/);
+  assert.match(await answer(new Error('no video')), /could not be read/);
 });
