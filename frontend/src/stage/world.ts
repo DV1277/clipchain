@@ -315,6 +315,9 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions) {
     camera.updateProjectionMatrix()
     rainMaterial.uniforms.uR.value.set(w, h)
     makeTitle()
+    // The still tier draws only when the scroll position changes, so a resize
+    // has to force the next frame or the canvas stays blank.
+    lastRender = -1
   }
 
   // ---- input ----

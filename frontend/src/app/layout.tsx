@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import './globals.css'
-import WalletContextProvider from '@/providers/WalletContextProvider'
 import { Space_Grotesk, Orbitron, Stalinist_One, Chakra_Petch, Kode_Mono } from 'next/font/google'
 
 const spaceGrotesk = Space_Grotesk({
@@ -9,16 +8,15 @@ const spaceGrotesk = Space_Grotesk({
   display: 'swap',
 })
 
-// The Proof of Rare faces. Not preloaded until a page uses them.
-const stalinistOne = Stalinist_One({ subsets: ['latin'], weight: '400', variable: '--font-stalinist-one', display: 'swap', preload: false })
+// The Proof of Rare faces. Preloaded, so big type does not reflow the page as it arrives.
+const stalinistOne = Stalinist_One({ subsets: ['latin'], weight: '400', variable: '--font-stalinist-one', display: 'swap' })
 const chakraPetch = Chakra_Petch({
   subsets: ['latin'],
   weight: ['500', '600', '700'],
   variable: '--font-chakra-petch',
   display: 'swap',
-  preload: false,
 })
-const kodeMono = Kode_Mono({ subsets: ['latin'], weight: ['600', '700'], variable: '--font-kode-mono', display: 'swap', preload: false })
+const kodeMono = Kode_Mono({ subsets: ['latin'], weight: ['600', '700'], variable: '--font-kode-mono', display: 'swap' })
 
 const orbitron = Orbitron({
   subsets: ['latin'],
@@ -34,9 +32,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${orbitron.variable} ${stalinistOne.variable} ${chakraPetch.variable} ${kodeMono.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${spaceGrotesk.variable} ${orbitron.variable} ${stalinistOne.variable} ${chakraPetch.variable} ${kodeMono.variable}`}>
       <body>
-        <WalletContextProvider>{children}</WalletContextProvider>
+        {children}
       </body>
     </html>
   )

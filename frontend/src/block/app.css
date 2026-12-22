@@ -1,0 +1,270 @@
+/* The app shell and the small parts shared by /score and the block pages. */
+body:has(.app) {
+  background: var(--color-void);
+}
+.app {
+  --bar: 68px;
+  --tabs: 0px;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.app__bar {
+  flex: none;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 0 max(48px, calc((100% - 1344px) / 2));
+  position: relative;
+  z-index: 20;
+}
+.app__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-right: auto;
+  font: 400 15px var(--font-big);
+  text-transform: uppercase;
+}
+.app__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 600 15px var(--font-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-ash);
+}
+.app__links a:hover,
+.app__links a[aria-current] {
+  color: var(--color-tox);
+}
+.app__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--tabs);
+}
+.app__tabs {
+  display: none;
+}
+@media (max-width: 760px) {
+  .app {
+    --bar: 56px;
+  }
+  .app[data-tabs] {
+    --tabs: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+  .app__bar {
+    padding: 0 20px;
+  }
+  .app__links,
+  .app__bar .r-sound,
+  .app__bar .r-btn {
+    display: none;
+  }
+  .app__tabs {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--tabs);
+    box-sizing: border-box;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: #0a0a10;
+    box-shadow: inset 0 1px 0 #2a2a36;
+    z-index: 25;
+  }
+  .app__tabs a {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font: 600 12px var(--font-ui);
+    color: var(--color-ash);
+  }
+  .app__tabs a[aria-current] {
+    color: var(--color-tox);
+  }
+}
+
+.plainbtn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px;
+  font: 600 16px var(--font-ui);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+.plainbtn:hover {
+  color: var(--color-tox);
+}
+.plainbtn--quiet {
+  color: var(--color-ash);
+  font-size: 15px;
+}
+.copy {
+  display: inline-grid;
+  justify-items: center;
+}
+.copy__failed {
+  max-width: 30em;
+  font-size: 14px;
+  word-break: break-all;
+}
+
+/* A page that is only a message: not found, no answer, not started. */
+.plain {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 40px 20px;
+  text-align: center;
+}
+.plain h1 {
+  font-size: clamp(32px, 6vw, 80px);
+}
+.plain p {
+  max-width: 28em;
+}
+.plain__skeleton {
+  width: min(560px, 86vw);
+  aspect-ratio: 16 / 10;
+}
+
+/* ---- The clip's face -------------------------------------------------------- */
+.face {
+  position: relative;
+  width: 100%;
+  max-height: var(--face-max, 46svh);
+  aspect-ratio: var(--ratio, 1.6);
+  overflow: hidden;
+  background: #0a0a10;
+  clip-path: polygon(26px 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%, 0 26px);
+}
+.face > img,
+.face > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--fit, cover);
+}
+.face--hash {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  gap: 3px;
+  box-sizing: border-box;
+}
+.face--hash i {
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.face--named {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 24px;
+  text-align: center;
+  color: var(--color-ice);
+}
+.face--named b {
+  font-size: 19px;
+  word-break: break-all;
+}
+.face__play {
+  all: unset;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.face__play span {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  background: var(--color-void);
+  color: var(--color-tox);
+  clip-path: var(--cut);
+  transition: opacity 160ms;
+}
+.face__play[data-playing] span {
+  opacity: 0;
+}
+.face__play:focus-visible {
+  outline-offset: -10px !important;
+}
+.face__play:focus-visible span {
+  opacity: 1;
+}
+
+/* ---- Goo around a clip ------------------------------------------------------- */
+.goorim {
+  position: relative;
+}
+.goorim__canvas {
+  position: absolute;
+  left: -90px;
+  top: -90px;
+  width: calc(100% + 180px);
+  height: calc(100% + 180px);
+  pointer-events: none;
+  z-index: 2;
+  /* The glow fades out before the canvas ends, so no edge shows. */
+  mask-image:
+    linear-gradient(transparent, #000 44px, #000 calc(100% - 44px), transparent),
+    linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+  mask-composite: intersect;
+}
+.goorim[data-flat] > :first-child {
+  filter: drop-shadow(0 0 16px rgb(153 69 255 / 0.7));
+}
+
+/* ---- Sheet contents ------------------------------------------------------------ */
+.sheetrows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 18px;
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+.sheetrows dt {
+  color: var(--color-ash);
+}
+.sheetrows dd {
+  margin: 0;
+  text-align: right;
+}
+.sheetnote {
+  margin-bottom: 16px;
+  color: var(--color-ash);
+  font-size: 15px;
+}
+.sheetacts {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face__play span {
+    transition: none;
+  }
+}

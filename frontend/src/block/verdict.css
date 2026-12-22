@@ -1,0 +1,566 @@
+/* Chewing, the verdict and the reasons under it. Sizes follow the width of the
+   verdict itself (container queries), so the lab can show a phone and a desktop
+   side by side. */
+
+/* ---- Chewing -------------------------------------------------------------------- */
+.chew {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 20px 40px;
+  text-align: center;
+}
+/* "Swallowing" must fit a 360px screen on one line. */
+.chew__title {
+  font-size: clamp(27px, 7.4vw, 96px);
+  outline: none !important;
+}
+.chew__clip {
+  width: min(100%, 620px);
+  margin-top: 60px;
+  --face-max: 42svh;
+  --fit: contain;
+}
+/* A fixed box while chewing, so nothing jumps when the picture arrives. */
+.chew__clip .face {
+  aspect-ratio: 1;
+}
+@media (min-width: 700px) {
+  .chew__clip .face {
+    aspect-ratio: 16 / 10;
+  }
+}
+.chew__tint {
+  position: relative;
+}
+.chew__tint .face > img,
+.chew__tint .face > video,
+.chew__tint .face--hash {
+  filter: saturate(0.2) brightness(0.62) sepia(1) hue-rotate(80deg) saturate(3);
+}
+.rain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  font-family: var(--font-data);
+  clip-path: polygon(26px 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%, 0 26px);
+}
+.chew__under {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(100%, 520px);
+  margin-top: 72px;
+  position: relative;
+  z-index: 3;
+}
+.chew__line {
+  min-height: 30px;
+  font-size: 20px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-tox);
+}
+.track {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font: 600 14px var(--font-data);
+  text-transform: uppercase;
+  color: var(--color-ash);
+}
+.track i {
+  display: block;
+  height: 10px;
+  margin-bottom: 8px;
+  background: #1d1d2a;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+.track [data-state='done'] {
+  color: var(--color-ice);
+}
+.track [data-state='done'] i {
+  background: var(--color-tox);
+}
+.track [data-state='now'] {
+  color: var(--color-tox);
+}
+.track [data-state='now'] i {
+  background: repeating-linear-gradient(115deg, var(--color-tox) 0 7px, #0b5c3c 7px 14px) 0 0 / 200% 100%;
+  animation: stripes 1.2s linear infinite;
+}
+@keyframes stripes {
+  to {
+    background-position: -100% 0;
+  }
+}
+.chew__note {
+  max-width: 26em;
+}
+.chew__slow {
+  font-weight: 700;
+}
+
+/* ---- Verdict ---------------------------------------------------------------------- */
+.v {
+  --v-bg: var(--color-void);
+  --v-fg: var(--color-ice);
+  --v-accent: var(--color-uv);
+  container-type: inline-size;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.v[data-tone='common'] {
+  --v-bg: #23232d;
+}
+.v[data-tone='uncommon'] {
+  --v-bg: #3a2a63;
+  --v-fg: #ffffff;
+}
+.v[data-tone='rare'] {
+  --v-bg: var(--color-uv);
+  --v-fg: var(--color-void);
+}
+.v[data-tone='extreme'] {
+  --v-bg: var(--color-tox);
+  --v-fg: var(--color-void);
+}
+.v[data-tone='once'] {
+  --v-bg: #c9c9d4;
+  --v-fg: var(--color-void);
+}
+.v[data-tone='bad'] {
+  --v-accent: var(--color-hot);
+}
+.v[data-tone='seen'] {
+  --v-accent: var(--color-ash);
+}
+.v[data-tone='eaten'] {
+  --v-accent: var(--color-tox);
+}
+
+.v__flood {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-height: calc(100svh - var(--bar, 68px) - var(--tabs, 0px));
+  box-sizing: border-box;
+  padding: 26px 20px 52px;
+  background: var(--v-bg);
+  color: var(--v-fg);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), 0 100%);
+}
+.v[data-tone='once'] .v__flood {
+  background:
+    repeating-linear-gradient(115deg, transparent 0 14px, rgb(255 255 255 / 0.35) 14px 17px),
+    conic-gradient(from 90deg at 30% 30%, #b8f7de, #d9c2ff, #ffc2d8, #fff0a8, #b8f7de);
+}
+.v[data-kind='line'] .v__flood {
+  background:
+    radial-gradient(90% 55% at 50% 0%, color-mix(in srgb, var(--v-accent) 30%, transparent), transparent 70%),
+    var(--color-void);
+}
+.v__flood :focus-visible {
+  outline-color: var(--v-fg);
+}
+.v__grid {
+  display: grid;
+  grid-template-areas: 'head' 'face' 'text' 'act';
+  gap: 18px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.v__head {
+  grid-area: head;
+  font-weight: 400;
+  outline: none !important;
+  min-width: 0;
+}
+.v__score {
+  display: block;
+  font: 400 clamp(100px, 17cqw, 230px) / 0.86 var(--font-big);
+  letter-spacing: -0.06em;
+  margin-left: -0.04em;
+  transform-origin: left center;
+}
+.v__score[data-long] {
+  font-size: clamp(76px, 13cqw, 180px);
+}
+.v__levelwrap {
+  display: block;
+  margin-top: 14px;
+  transform-origin: left center;
+}
+/* --n is the length of the longest word, set on the heading. */
+.v__level {
+  display: block;
+  font-size: min(11.5cqw, 86cqw / (var(--n, 8) * 1.28), 80px);
+}
+.v__icon {
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  color: var(--v-accent);
+}
+.v__line {
+  display: block;
+  font-size: min(11.5cqw, 86cqw / (var(--n, 8) * 1.15), 76px);
+}
+/* Long button labels may take two lines on a narrow phone. */
+.v .r-btn__face {
+  padding: 10px 18px;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
+}
+/* A fixed shape for every kind of face, so nothing jumps as it loads. A video
+   is shown whole, a still or a pattern fills the box. */
+.v__face {
+  grid-area: face;
+  min-width: 0;
+  --face-max: 36svh;
+}
+.v__face .face {
+  aspect-ratio: 4 / 3;
+}
+.v__face video {
+  object-fit: contain;
+}
+.v[data-kind='line'] .v__face {
+  --face-max: 30svh;
+}
+.v__text {
+  grid-area: text;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.v__plain {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+  max-width: 30em;
+}
+.v__sub {
+  font-size: 15px;
+  font-weight: 600;
+}
+.v__error {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 700;
+  color: var(--color-hot);
+}
+.v__act {
+  grid-area: act;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.v__bounty {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding-top: 14px;
+  border-top: 2px solid currentColor;
+  font-size: 18px;
+  text-transform: uppercase;
+}
+.v__tx {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+@container (min-width: 900px) {
+  .v__flood {
+    padding: 64px 48px 96px;
+  }
+  .v__grid {
+    max-width: 1344px;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'head face' 'text face' 'text act';
+    column-gap: 56px;
+    row-gap: 24px;
+  }
+  .v__face,
+  .v[data-kind='line'] .v__face {
+    --face-max: 50svh;
+  }
+  .v__head {
+    align-self: end;
+  }
+  .v__plain {
+    font-size: 23px;
+  }
+  /* Two columns: the words get the left half only. */
+  .v__level {
+    font-size: min(6.4cqw, 45cqw / (var(--n, 8) * 1.28), 84px);
+  }
+  .v__line {
+    font-size: min(45cqw / (var(--n, 8) * 1.15), 76px);
+  }
+}
+
+/* ---- Under the flood: calm -------------------------------------------------------------- */
+.v__after {
+  display: grid;
+  gap: 32px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 20px 56px;
+}
+.why summary,
+.why__tech summary {
+  list-style: none;
+  cursor: pointer;
+}
+.why summary::-webkit-details-marker {
+  display: none;
+}
+.why > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  border-bottom: 1px solid #2a2a36;
+}
+.why > summary h2,
+.felt h2 {
+  font-size: 19px;
+  font-weight: 700;
+}
+.why > summary svg {
+  flex: none;
+  transition: transform 200ms var(--ease-snap);
+}
+.why[open] > summary svg {
+  transform: rotate(180deg);
+}
+.why__body {
+  display: grid;
+  gap: 20px;
+  padding-top: 20px;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.why__body h3 {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-tox);
+}
+.why__lead {
+  font-size: 19px;
+  font-weight: 700;
+}
+.why__judges {
+  display: grid;
+  gap: 24px;
+}
+@container (min-width: 640px) {
+  .why__judges {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.why__judge {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.why__saw b {
+  text-transform: uppercase;
+}
+.why__judge ul {
+  margin: 0;
+  padding-left: 18px;
+  list-style: square;
+}
+.why__judge li::marker {
+  color: var(--color-uv);
+}
+.why__maths {
+  margin: -8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.why__maths li {
+  display: grid;
+  padding: 10px 0;
+  border-bottom: 1px solid #23232d;
+}
+.why__maths span,
+.why__quiet {
+  color: var(--color-ash);
+  font-size: 15px;
+}
+.why__tech summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.why__tech dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px 24px;
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.why__tech dt {
+  color: var(--color-ash);
+  margin-top: 8px;
+}
+.why__tech dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.felt {
+  display: grid;
+  gap: 12px;
+}
+.felt__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.felt__btn {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  padding: 6px;
+  text-align: center;
+  cursor: pointer;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 2px #3a3a4a;
+  clip-path: var(--cut);
+}
+.felt__btn:hover {
+  box-shadow: inset 0 0 0 2px var(--color-tox);
+  color: var(--color-tox);
+}
+.felt__btn:active {
+  transform: scale(0.97);
+}
+.felt__btn:focus-visible {
+  outline-offset: -7px !important;
+}
+.v__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 28px;
+}
+.v__meta {
+  font-size: 14px;
+  color: var(--color-ash);
+}
+
+/* ---- The reveal: the goo snaps open, the score slams in ------------------------------------ */
+.maw {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.maw svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 66%;
+  fill: #06060a;
+  filter: drop-shadow(0 6px 10px rgb(153 69 255 / 0.9));
+}
+.maw__top {
+  top: 0;
+  animation: maw-top 560ms var(--ease-snap) 120ms both;
+}
+.maw__bottom {
+  bottom: 0;
+  animation: maw-bottom 560ms var(--ease-snap) 120ms both;
+}
+@keyframes maw-top {
+  to {
+    transform: translateY(-110%);
+  }
+}
+@keyframes maw-bottom {
+  from {
+    transform: scaleY(-1);
+  }
+  to {
+    transform: translateY(110%) scaleY(-1);
+  }
+}
+.v[data-reveal] .v__score,
+.v[data-reveal] .v__line {
+  animation: slam 520ms var(--ease-snap) 240ms both;
+}
+.v[data-reveal] .v__levelwrap {
+  animation: slam 480ms var(--ease-snap) 380ms both;
+}
+.v[data-reveal] :is(.v__face, .v__text, .v__act) {
+  animation: rise 360ms var(--ease-snap) 440ms both;
+}
+@keyframes slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.97);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maw {
+    display: none;
+  }
+  .track [data-state='now'] i {
+    animation: none;
+  }
+  .why > summary svg {
+    transition: none;
+  }
+  .v[data-reveal] :is(.v__score, .v__line, .v__levelwrap, .v__face, .v__text, .v__act) {
+    animation: none;
+  }
+}

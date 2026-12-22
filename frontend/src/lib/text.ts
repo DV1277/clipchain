@@ -1,25 +1,4 @@
-import { CLASSES as RARITY } from '@shared/rarity.ts'
-import { ApiError, Clip, FrequencyClass, ModelReading } from './api'
-
-// The classes come from shared/rarity.ts, which is also what the models are told.
-export const CLASSES: { id: FrequencyClass; name: string; from: number; to: number; meaning: string }[] = RARITY.map((c) => ({
-  id: c.id,
-  name: c.label,
-  from: c.low / 10,
-  to: c.high / 10,
-  meaning: c.plain,
-}))
-
-export const classOf = (score: number) =>
-  [...CLASSES].reverse().find((c) => score >= c.from) ?? CLASSES[0]
-
-export const className = (id: string) => CLASSES.find((c) => c.id === id)?.name ?? id
-
-export const providerName = (p: string) =>
-  p === 'gemini' ? 'Google Gemini' : p === 'twelvelabs' ? 'TwelveLabs' : p
-
-export const scoreColor = (score: number) =>
-  score >= 8.5 ? '#86c74a' : score >= 7 ? '#fb923c' : score >= 5 ? '#facc15' : '#c6cbd4'
+// Small formatting helpers shared by the score flow, the block page and the landing.
 
 export const formatSol = (sol: number) =>
   sol.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
@@ -29,70 +8,19 @@ export const formatSize = (bytes: number) =>
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`
 
-export const percent = (fraction: number) => `${Math.round(fraction * 100)}%`
-
-export const shortAddress = (a: string) => `${a.slice(0, 4)}...${a.slice(-4)}`
-
-const lowerFirst = (s: string) =>
-  // Leave acronyms and names such as "ISS transit" alone.
-  /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s
-
-function saw(m: ModelReading) {
-  return `"${lowerFirst(m.eventType)}"`
+/** "34 OF 52 MB". One decimal for small files, so the number is seen to move. */
+export function formatSent(sent: number, total: number) {
+  const digits = total < 10 * 1024 * 1024 ? 1 : 0
+  const mb = (n: number) => (n / (1024 * 1024)).toFixed(digits)
+  return `${mb(sent)} of ${mb(total)} MB`
 }
 
-/** Two or three sentences a stranger can read to learn where the score came from. */
-export function explainScore(clip: Clip): string {
-  const { receipt, score } = clip
-  if (!receipt || score === null) return ''
-  const overall = classOf(score)
-  const tail = `${overall.name} means ${overall.meaning}.`
-  if (receipt.review) {
-    return `The AI models could not settle this clip on their own, so a person watched it and set the score. ${tail}`
-  }
-  const [a, b] = receipt.models
-  if (a && b) {
-    const sameEvent = a.eventType.trim().toLowerCase() === b.eventType.trim().toLowerCase()
-    const [first, second] = [providerName(a.provider), providerName(b.provider)]
-    const events = sameEvent ? `Both saw ${saw(a)}.` : `${first} saw ${saw(a)}; ${second} saw ${saw(b)}.`
-    const [rateA, rateB] = [a, b].map((m) => className(m.frequencyClass).toLowerCase())
-    const ratings =
-      rateA === rateB ? `Both rated it ${rateA}.` : `${first} rated it ${rateA} and ${second} rated it ${rateB}.`
-    return `Two AI models watched this clip separately. ${events} ${ratings} ${tail}`
-  }
-  if (a) {
-    const name = className(a.frequencyClass).toLowerCase()
-    return `${providerName(a.provider)} saw ${saw(a)} and rated it ${name}. The other model gave no answer, so this score rests on one opinion. ${tail}`
-  }
-  return tail
+export const formatClock = (seconds: number) => {
+  const whole = Math.floor(seconds)
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
-const CLAIM_ERRORS: Record<string, string> = {
-  not_eligible:
-    'This clip does not qualify for a payout. Only original clips that reach the minimum score can be claimed.',
-  wallet_mismatch:
-    'This wallet did not submit the clip. Switch to the wallet you used when you uploaded it, then claim again.',
-  bad_signature:
-    'The signature did not match the connected wallet. Claim again and approve it with the same account.',
-  challenge_expired: 'The claim request expired before it was signed. Press claim again to get a new one.',
-  already_claimed: 'The bounty for this clip was already claimed. Each clip pays once.',
-  daily_cap_reached:
-    'The daily payout limit has been reached. Nothing was sent and your score is saved. Come back to this receipt tomorrow to claim.',
-  payout_unavailable:
-    'Payouts are not available right now. Nothing was sent and your score is saved. Come back to this receipt later to claim.',
-}
+export const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
-export function errorText(err: unknown): string {
-  if (err instanceof ApiError) return CLAIM_ERRORS[err.code] ?? err.message
-  return 'Something went wrong. Try again.'
-}
-
-/** Wallets report a refusal in different ways: code 4001, or only in the text. */
-export function isUserRejection(err: unknown): boolean {
-  const e = err as { code?: number; message?: string; name?: string; error?: { code?: number } } | null
-  return (
-    e?.code === 4001 ||
-    e?.error?.code === 4001 ||
-    /reject|cancel|denied|declin|closed/i.test(`${e?.name} ${e?.message}`)
-  )
-}
+export const capitalise = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)

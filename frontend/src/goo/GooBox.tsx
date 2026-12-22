@@ -3,7 +3,10 @@
 // grabs it, swallows it and opens on the score. It also takes a tap, a key
 // press or a real file. Ported from the approved prototype.
 import { DragEvent, useEffect, useRef, useState } from 'react'
-import { Button, isCalm, useScramble } from '@/ui'
+import '@/ui/rare.css'
+import { Button } from '@/ui/Button'
+import { isCalm } from '@/ui/calm'
+import { useScramble } from '@/ui/Scramble'
 import { beat } from '@/sound/beat'
 import type { ExampleClip } from '@/stage/examples'
 import { GOO_FRAGMENT, GOO_VERTEX } from './shader'
@@ -165,7 +168,8 @@ export function GooBox({ clips, spots = DEFAULT_SPOTS, onFile, stages = ['Readin
 
     function draw(now: number) {
       raf = 0
-      if (!visible) return
+      // A frame already queued can still arrive after the box has unmounted.
+      if (!visible || !sectionRef.current || !mouthRef.current) return
       const dt = clamp((now - prev) / 1000, 0, 0.05)
       prev = now
       const calm = isCalm()
@@ -238,7 +242,11 @@ export function GooBox({ clips, spots = DEFAULT_SPOTS, onFile, stages = ['Readin
     return () => {
       seen.disconnect()
       cancelAnimationFrame(raf)
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
+      // React's development double-mount reuses this canvas, so only free the
+      // context once the canvas has really left the page.
+      setTimeout(() => {
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext()
+      }, 0)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

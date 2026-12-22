@@ -1,0 +1,187 @@
+// NOT REVIEWED BY A LAWYER. Kept out of search engines until one has read it.
+// Open legal items (OVERHAUL.md section 10). The public feed must not open
+// until all of them are done:
+//  1. TAKE IT DOWN Act: a report route that works without an account, removal
+//     within 48 hours of a valid request, reasonable effort to remove copies,
+//     a tracking number. (/report does not exist yet.)
+//  2. Child abuse material: report known cases to NCMEC, turn on scanning for
+//     the public storage address and confirm it covers this setup, write down
+//     the steps.
+//  3. Copyright: publish a takedown route and register a DMCA agent.
+//  4. A person approves every clip before it goes public.
+//  5. These pages: today's consent covers analysis only, not publishing.
+//  6. AI providers: confirm the Gemini paid tier and the TwelveLabs training
+//     opt-out. Until then the page must keep saying to assume they may train.
+// Also open: advice for countries outside the US, a private contact address,
+// and how long still frames are kept.
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { Doc, Table } from '@/site/Doc'
+import { MAX_CLIP_SECONDS, REPO_URL, RETENTION_DAYS } from '@/site/rules'
+
+export const metadata: Metadata = {
+  title: 'Privacy | Clipchain',
+  description: 'What happens to your clip: who watches it, what is stored, for how long, and what cannot be deleted.',
+  robots: { index: false, follow: true },
+}
+
+const out = (href: string, label: string) => (
+  <a href={href} target="_blank" rel="noopener noreferrer">
+    {label}
+    <span className="r-vh"> (opens in a new tab)</span>
+  </a>
+)
+
+export default function PrivacyPage() {
+  return (
+    <Doc
+      title="Privacy"
+      lead={`Your video is private unless you choose to share it, and it is deleted after ${RETENTION_DAYS} days. A small copy goes to Google and TwelveLabs to be scored. Payments on Solana are public and cannot be removed.`}
+      note="Last updated 22 December 2026. A lawyer has not reviewed this page yet. Some features it describes may not be switched on yet."
+      sections={[
+        {
+          id: 'before',
+          title: 'Before you send',
+          body: (
+            <>
+              <p>Picking a video does not send it. It leaves your device when you press the button to feed it in, after you tick this box:</p>
+              <p className="s-callout">
+                <b>I filmed this and I&apos;m 18+.</b> AI services (Google, TwelveLabs) watch it. Private. Gone in {RETENTION_DAYS} days.
+              </p>
+              <ul>
+                <li>Send only clips you filmed yourself.</li>
+                <li>Leave out clips that show people who can be recognised, private places, faces, number plates or documents. TwelveLabs&apos; terms restrict sending information about identifiable people.</li>
+                <li>You must be 18 or older. Google&apos;s terms do not allow Gemini apps aimed at, or likely to be used by, people under 18.</li>
+              </ul>
+            </>
+          ),
+        },
+        {
+          id: 'watches',
+          title: 'Who watches it',
+          body: (
+            <>
+              <p>
+                Two AI services score your clip. Each gets a smaller copy, at most {MAX_CLIP_SECONDS} seconds, with details such as GPS location and device removed. Where your browser can, it makes that copy on your own device. The picture and sound are still in it. We do not send them your title, location, category, wallet or file name.
+              </p>
+              <h3>Google (Gemini API)</h3>
+              <ul>
+                <li>On the paid tier, Google says it does not use what is sent to improve its products.</li>
+                <li>On the free tier, Google may use it to improve its products, and people may review it.</li>
+                <li>Google says it keeps prompts and outputs for 55 days to watch for abuse.</li>
+              </ul>
+              <p>
+                Sources: {out('https://aistudio.google.com/docs/terms', 'Gemini API terms')} and {out('https://aistudio.google.com/docs/usage-policies', 'usage policies')}.
+              </p>
+              <h3>TwelveLabs</h3>
+              <ul>
+                <li>Its terms allow it to use uploaded videos to train and improve its services unless the account owner opts out.</li>
+                <li>We found no stated time limit for how long it keeps videos sent for analysis.</li>
+              </ul>
+              <p>
+                Sources: {out('https://www.twelvelabs.io/terms-of-use', 'terms of use')} and {out('https://www.twelvelabs.io/privacy', 'privacy policy')}.
+              </p>
+              <p className="s-callout">
+                We have not yet confirmed that this site uses Google&apos;s paid tier, or that the TwelveLabs training opt-out is on. Until this paragraph changes, assume both companies may use clips to improve their products.
+              </p>
+              <p>The person who runs Clipchain can also watch your video, for example when a clip is held for review.</p>
+            </>
+          ),
+        },
+        {
+          id: 'stored',
+          title: 'What is stored',
+          body: (
+            <>
+              <Table
+                caption="What is stored and for how long"
+                head={['What', 'Kept for']}
+                rows={[
+                  ['The video: only the part you picked. If you trimmed it, the rest is never kept', `${RETENTION_DAYS} days, or less if you delete it or ask us to. Deleted at once if it is a duplicate or cannot be scored. An upload you never submit is deleted after about a day.`],
+                  ['A still frame, if one is made for your result', 'With your result.'],
+                  ['Title, category and, if given, location', 'No set limit.'],
+                  ['Score, what the judges said, file hash and frame fingerprints', 'No set limit. The fingerprints are how copies are spotted.'],
+                  ['Wallet address, if you connect one', 'No set limit.'],
+                  ['A scrambled form of your network address, for daily limits', 'About 2 days, then removed from the clip.'],
+                  ['Feedback you give on a score', 'No set limit.'],
+                ]}
+              />
+              <p>Expired data is cleared every few hours, so deletion can run a little late. Our hosting companies may keep their own logs and backups.</p>
+            </>
+          ),
+        },
+        {
+          id: 'signin',
+          title: 'If you sign in',
+          body: (
+            <>
+              <p>If sign-in is switched on, you can score one clip before signing in, and it moves to your account when you do.</p>
+              <ul>
+                <li>With a wallet: we keep its address. You sign a message to prove it is yours. We never see your private key.</li>
+                <li>With Google or Apple: we receive your email address and whatever basic profile details that company shows you it will share.</li>
+                <li>With an email code: we keep your email address.</li>
+                <li>With a passkey: we keep its public half. Your face or fingerprint stays on your device.</li>
+              </ul>
+              <p>If you sign in, a cookie keeps you signed in for up to 30 days. Scripts cannot read it. Your wallet address is never used as your public name.</p>
+            </>
+          ),
+        },
+        {
+          id: 'sees',
+          title: 'Who sees it',
+          body: (
+            <>
+              <p>Anyone with the link to a result can open it: title, category, score, what the judges saw and, if a bounty was paid, the transaction. The transaction shows the wallet that was paid.</p>
+              <h3>If you choose to share</h3>
+              <ul>
+                <li>&quot;Send the result&quot; shows the score, level and reasons. It never shows your video.</li>
+                <li>&quot;Put it in Watch&quot; would show your video to everyone, under a name you choose, after a person approves it. The shared copy is a new file with location and device data removed. It stays until you take it down, even after your original is deleted.</li>
+              </ul>
+              <p>Nothing is shared unless you pick one of these.</p>
+            </>
+          ),
+        },
+        {
+          id: 'alerts',
+          title: 'Notifications',
+          body: (
+            <p>
+              If you turn on notifications, we keep the address your browser gives us for sending them. There are three kinds: your score is ready, a person has decided, your bounty was sent. No promotions. You can turn each one off.
+            </p>
+          ),
+        },
+        {
+          id: 'counting',
+          title: 'Counting and tracking',
+          body: (
+            <p>
+              There are no advertising or third-party analytics trackers. If we count steps, such as how many clips were picked, scored or claimed, we count them in our own database. Your browser keeps small notes for the site to work, such as whether you already sent feedback.
+            </p>
+          ),
+        },
+        {
+          id: 'forever',
+          title: 'What stays',
+          body: (
+            <p>
+              Payments are permanent public records on Solana devnet, the test network. They show the wallet, the amount, the clip&apos;s file hash and its score. Nobody can delete them. If you delete a paid clip, we keep its fingerprint so it cannot be paid twice.
+            </p>
+          ),
+        },
+        {
+          id: 'delete',
+          title: 'Delete it',
+          body: (
+            <>
+              <p>If your account page offers a delete button, it removes the video, title and result. If there is no button for you yet, {out(`${REPO_URL}/issues`, 'open an issue on GitHub')} with the clip ID and ask. Issues are public, so put no personal details in them.</p>
+              <p>We can delete the video and our record. We cannot delete Solana transactions or what the AI companies hold.</p>
+              <p>
+                See also the <Link href="/terms">terms</Link>.
+              </p>
+            </>
+          ),
+        },
+      ]}
+    />
+  )
+}

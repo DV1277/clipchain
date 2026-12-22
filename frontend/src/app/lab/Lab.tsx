@@ -7,6 +7,7 @@ import { Stage, type StageStats } from '@/stage/Stage'
 import { BLOCKS, FEED_CLIPS } from '@/stage/examples'
 import type { World } from '@/stage/world'
 import { GooBox } from '@/goo/GooBox'
+import VerdictLab from './VerdictLab'
 import './lab.css'
 
 const TIERS: Tier[] = [
@@ -230,6 +231,8 @@ export default function Lab() {
             </div>
           </div>
         </section>
+
+        <VerdictLab />
 
         <section className="lab-tiers">
           <Glitch text="How rare are you?" />
