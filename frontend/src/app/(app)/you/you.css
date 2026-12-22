@@ -1,0 +1,116 @@
+/* One column of plain rows. Level 3 of 10: type and colour only. */
+.you {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 44px 20px 64px;
+}
+.you h1 {
+  margin: 0 0 8px;
+  font-size: clamp(30px, 4.4vw, 48px);
+}
+.you__group {
+  margin-top: 36px;
+}
+.you__group h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ash);
+}
+.you__group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.you__group li:not(:has(> [role='status']:empty)) {
+  border-bottom: 1px solid #23232f;
+}
+.you__group h2:focus {
+  outline: none;
+}
+.you__group li.you__aside {
+  border: 0;
+  padding-top: 8px;
+  font-size: 14px;
+  color: var(--color-ash);
+}
+.you__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+}
+.you__label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.you__value {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--color-ash);
+}
+.you__acts {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.you__value + .you__acts {
+  margin-left: 0;
+}
+.you__act {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  min-width: 44px;
+  font: 600 15px var(--font-ui);
+  color: var(--color-tox);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  white-space: nowrap;
+}
+.you__act:focus-visible {
+  outline: 2px solid var(--color-tox);
+  outline-offset: 2px;
+}
+.you__act--bad {
+  color: var(--color-hot);
+}
+.you__below {
+  padding: 4px 0 16px;
+}
+.you__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.you__out {
+  margin-top: 16px;
+}
+.you__delete p {
+  margin: 0;
+}
+/* Holding to delete fills in the warning colour, not the money colour. */
+.you__delete .r-hold .r-btn__face {
+  background: #1a1a24;
+  color: var(--color-hot);
+}
+.you__delete .r-hold .r-btn__face::before {
+  background: rgb(255 61 129 / 0.35);
+}
+
+@media (max-width: 760px) {
+  .you {
+    padding-top: 20px;
+  }
+}

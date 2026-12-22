@@ -29,7 +29,10 @@ export function Glitch({ text, as: Tag = 'h2', className }: { text: string; as?:
   }, [])
   return (
     <Tag ref={ref} className={['r-big', className].filter(Boolean).join(' ')}>
-      <span className="r-glitch" data-text={text} data-on={on || undefined}>
+      {/* The two torn copies are CSS content, which screen readers announce too.
+          So they hear the plain words once, and none of the effect. */}
+      <span className="r-vh">{text}</span>
+      <span className="r-glitch" data-text={text} data-on={on || undefined} aria-hidden>
         {text}
       </span>
     </Tag>

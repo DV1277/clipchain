@@ -357,3 +357,19 @@
   font-size: 14px;
   color: var(--color-ash);
 }
+
+.alab {
+  --tabs: 0px;
+  display: grid;
+  gap: 28px;
+  padding: 60px clamp(16px, 3vw, 44px);
+  background: var(--color-void);
+}
+.alab .chain__empty {
+  padding: 40px 0;
+}
+
+/* The money panel sticks to the bottom on /chain; here it stays in its place. */
+.alab .owed {
+  position: static;
+}

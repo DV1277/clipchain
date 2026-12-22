@@ -1,8 +1,10 @@
 'use client'
 // Feeds a clip to the machine: prepare, upload in pieces, ask for the score.
 // It lives outside React, so moving around the site does not stop it, and it
-// writes what it needs to IndexedDB, so closing the tab does not lose it.
+// writes what it needs to IndexedDB, so closing the tab does not lose it. With
+// no signal it keeps the clip and sends it when the connection is back.
 import { create } from 'zustand'
+import { dropWaiting, keepWaiting, peekWaiting, type Waiting } from '@/pwa/waiting'
 import { ApiError, completeUpload, getClip, getPartLinks, getUpload, putPart, scoreClip, startUpload } from './api'
 import { errorWords } from './errors'
 import { prepareClip } from './prepare'
@@ -17,16 +19,33 @@ interface Run {
   total: number
   /** Why the last run stopped, in words. */
   error: string | null
+  /** The server's code for it: sign_in_required opens the sign-in sheet. */
+  code: string | null
   /** The bytes on screen while the run is going. */
   face: { blob: Blob; trim: Trim | null } | null
 }
 
-const idle: Run = { stage: 'idle', sent: 0, total: 0, error: null, face: null }
+const idle: Run = { stage: 'idle', sent: 0, total: 0, error: null, code: null, face: null }
 export const useRun = create<Run>()(() => idle)
 
 const AT_ONCE = 3
 const TRIES = 5
 let controller: AbortController | null = null
+
+// The clip whose upload lost the signal, so that it carries on by itself even
+// after the app was closed.
+const RESUME = 'cc-resume'
+
+function markForResume() {
+  const job = useQueue.getState().job
+  if (job) localStorage.setItem(RESUME, job.clipId)
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => {
+    if (useRun.getState().stage !== 'idle') markForResume()
+  })
+}
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -135,43 +154,95 @@ async function guard(work: (signal: AbortSignal) => Promise<void>) {
     if (controller === mine) useRun.setState(idle)
   } catch (err) {
     if (mine.signal.aborted) return
-    useRun.setState({ ...idle, error: errorWords(err) })
+    if (!navigator.onLine) markForResume()
+    useRun.setState({ ...idle, error: errorWords(err), code: err instanceof ApiError ? err.code : null })
   }
+}
+
+/** Everything after the clip is ready: a session, then the upload. */
+async function send(clip: Waiting, signal: AbortSignal) {
+  const trim = clip.serverTrim
+  useRun.setState({ stage: 'uploading', sent: 0, total: clip.blob.size, face: { blob: clip.blob, trim } })
+  const session = await startUpload({ contentType: clip.type, size: clip.blob.size, durationSeconds: clip.duration }, signal)
+  const job: Job = {
+    sourceKey: clip.sourceKey,
+    clipId: session.clipId,
+    name: clip.name,
+    size: clip.blob.size,
+    type: clip.type,
+    partSize: session.partSize,
+    partCount: session.partCount,
+    done: [],
+    serverTrim: clip.serverTrim,
+    uploaded: false,
+  }
+  await keepClip({ clipId: job.clipId, blob: clip.blob, name: clip.name, trim, sourceKey: clip.sourceKey })
+  useQueue.setState({ job })
+  await dropWaiting()
+  await finish(job, clip.blob, session.parts, [], signal)
 }
 
 export function feed(file: File, trim: Trim | null, duration: number | null, maxBytes: number, source: Promise<string | null>) {
   return guard(async (signal) => {
     useRun.setState({ ...idle, stage: 'preparing', face: { blob: file, trim } })
     useQueue.setState({ job: null, watching: null })
+    await dropWaiting()
     const ready = await prepareClip(file, trim, maxBytes, signal)
     if (signal.aborted) return
-    const faceTrim = ready.serverTrim
-    useRun.setState({ stage: 'uploading', sent: 0, total: ready.blob.size, face: { blob: ready.blob, trim: faceTrim } })
-    const session = await startUpload(
-      {
-        contentType: ready.type,
-        size: ready.blob.size,
-        durationSeconds: ready.serverTrim || !trim ? duration : trim.end - trim.start,
-      },
-      signal,
-    )
-    const key = await source
-    const job: Job = {
-      sourceKey: key,
-      clipId: session.clipId,
+    const clip: Waiting = {
+      blob: ready.blob,
       name: file.name,
-      size: ready.blob.size,
       type: ready.type,
-      partSize: session.partSize,
-      partCount: session.partCount,
-      done: [],
       serverTrim: ready.serverTrim,
-      uploaded: false,
+      duration: ready.serverTrim || !trim ? duration : trim.end - trim.start,
+      sourceKey: await source,
     }
-    await keepClip({ clipId: job.clipId, blob: ready.blob, name: file.name, trim: faceTrim, sourceKey: key })
-    useQueue.setState({ job })
-    await finish(job, ready.blob, session.parts, [], signal)
+    if (!navigator.onLine) return keepWaiting(clip)
+    try {
+      await send(clip, signal)
+    } catch (err) {
+      // The signal went before there was anything to resume.
+      if (signal.aborted || navigator.onLine || useQueue.getState().job) throw err
+      await keepWaiting(clip)
+    }
   })
+}
+
+let resuming: Promise<void> | null = null
+
+/** One window at a time, so a saved clip is not sent twice. */
+const alone = (work: () => Promise<void>) =>
+  navigator.locks
+    ? navigator.locks.request('clipchain-send', { ifAvailable: true }, async (lock) => {
+        if (lock) await work()
+      })
+    : work()
+
+/** The connection is back: sends the clip that waited, or carries on the upload that lost it. */
+export function resumeSaved() {
+  resuming ??= (async () => {
+    if (!navigator.onLine || useRun.getState().stage !== 'idle') return
+    await alone(async () => {
+      await hydrateQueue()
+      if (await peekWaiting()) {
+        await guard(async (signal) => {
+          const clip = await peekWaiting()
+          if (!clip || signal.aborted) return
+          useRun.setState({ ...idle, stage: 'uploading', total: clip.blob.size, face: { blob: clip.blob, trim: clip.serverTrim } })
+          useQueue.setState({ job: null, watching: null })
+          await send(clip, signal)
+        })
+        return
+      }
+      const job = useQueue.getState().job
+      const marked = localStorage.getItem(RESUME)
+      localStorage.removeItem(RESUME)
+      if (job && marked === job.clipId) await resume()
+    })
+  })().finally(() => {
+    resuming = null
+  })
+  return resuming
 }
 
 /** Picks up the unfinished upload from where the server says it got to. */
@@ -218,5 +289,6 @@ export function discard() {
   controller = null
   useRun.setState(idle)
   useQueue.setState({ job: null, watching: null })
+  void dropWaiting()
   void forgetClip()
 }

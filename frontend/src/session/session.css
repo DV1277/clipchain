@@ -1,0 +1,458 @@
+/* The sign-in and claim sheets, and the claim link page. Calm on purpose:
+   OVERHAUL.md 6.2 puts claiming at 3 out of 10. */
+
+@media (min-width: 761px) {
+  .r-sheet__popup:has(.session) {
+    max-width: 440px;
+  }
+}
+.r-sheet__popup:has(.session) h2 {
+  text-wrap: balance;
+}
+.session__close {
+  display: flex;
+  margin: 6px auto 0;
+}
+.stack {
+  display: grid;
+  /* Without this a long wallet name widens the column past the sheet. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.center {
+  text-align: center;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.fine {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-ash);
+}
+.fine:empty {
+  display: none;
+}
+.ask {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+  outline: none;
+}
+.ask--bad svg {
+  display: inline;
+  vertical-align: -4px;
+  margin-right: 8px;
+  color: var(--color-hot);
+}
+.note {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 15px;
+  font-weight: 600;
+}
+.note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.note--bad {
+  color: var(--color-hot);
+}
+.sheetskel {
+  height: 180px;
+}
+
+/* ---- Wallet buttons ------------------------------------------------------- */
+.wbtn .r-btn__face {
+  justify-content: flex-start;
+  padding: 0 18px;
+}
+.wbtn img {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.wbtn__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.wbtn__tag {
+  flex: none;
+  margin-left: auto;
+  font: 600 14px var(--font-data);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.wbtn__tag:empty {
+  display: none;
+}
+.wbtn__skeleton {
+  height: 60px;
+}
+.lastused {
+  display: grid;
+  gap: 10px;
+}
+.lastused p {
+  margin: 0;
+  font: 600 14px var(--font-data);
+  color: var(--color-tox);
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--color-ash);
+  white-space: nowrap;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #3a3a4a;
+}
+
+@media (max-width: 480px) {
+  /* "Mobile Wallet Adapter" and its note have to fit a 390 px phone. */
+  .wbtn .r-btn__face {
+    gap: 10px;
+    padding: 0 14px;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+}
+
+/* ---- "Another wallet" and other quiet disclosures ------------------------- */
+.more summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+.more summary::-webkit-details-marker {
+  display: none;
+}
+.more p,
+.more ol {
+  margin: 4px 0 8px;
+  font-size: 15px;
+  color: var(--color-ash);
+}
+.more ol {
+  list-style: decimal;
+  padding-left: 22px;
+}
+.more li + li {
+  margin-top: 6px;
+}
+.more__links {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.more__links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-tox);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+/* ---- Email ---------------------------------------------------------------- */
+.input {
+  display: grid;
+  gap: 8px;
+  font: 600 15px var(--font-ui);
+}
+.input span {
+  overflow-wrap: anywhere;
+}
+.input input {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  font: 500 17px var(--font-ui);
+  color: var(--color-ice);
+  caret-color: var(--color-tox);
+  background: #07070c;
+  box-shadow: inset 0 0 0 2px #3a3a4a;
+  clip-path: var(--cut);
+}
+.input input:focus {
+  box-shadow: inset 0 0 0 2px var(--color-tox);
+}
+.input input.input__code {
+  font: 700 26px var(--font-data);
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+/* ---- Claim ---------------------------------------------------------------- */
+.rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 18px;
+  margin: 0;
+  font-size: 15px;
+}
+.rows dt,
+.rows dd {
+  margin: 0;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+.rows dt {
+  color: var(--color-ash);
+}
+.rows dd {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  text-align: right;
+}
+.rows .plainbtn {
+  font-size: 15px;
+  color: var(--color-tox);
+}
+.change {
+  border-block: 1px solid #2a2a36;
+  padding-block: 12px;
+}
+.choose {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.choose legend {
+  font-size: 15px;
+  color: var(--color-ash);
+  padding: 0;
+}
+.choose label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.choose input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-tox);
+}
+
+/* The claim button: held to send, locked while it goes, full when it lands. */
+.claimbtn {
+  margin-top: 4px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.claimbtn .r-btn__face::before {
+  background: var(--color-ice);
+}
+.claimbtn[data-state='ready']:hover .r-btn__face::before {
+  top: calc(110% - var(--hold, 0) * 140%);
+}
+.claimbtn[aria-disabled='true'] .r-btn__face {
+  background: #1a1a24;
+  color: var(--color-ice);
+}
+/* .r-btn hides the liquid on a disabled button; this one is what shows. */
+.claimbtn[aria-disabled='true'] .r-btn__face::before {
+  display: block;
+  top: 110%;
+}
+.claimbtn[data-state='busy'] {
+  cursor: progress;
+}
+.claimbtn[data-state='done'] {
+  cursor: default;
+}
+.claimbtn[data-state='done'] .r-btn__face {
+  color: var(--color-void);
+  transition: color 200ms 420ms;
+}
+.claimbtn[data-state='done'] .r-btn__face::before {
+  top: -30%;
+  background: var(--color-tox);
+  transition: top 900ms cubic-bezier(0.65, 0, 0.35, 1);
+  animation: r-slosh 2.4s linear infinite;
+  border-radius: 42% 38% 0 0;
+}
+@starting-style {
+  .claimbtn[data-state='done'] .r-btn__face::before {
+    top: 110%;
+  }
+  .claimbtn[data-state='done'] .r-btn__face {
+    color: var(--color-ice);
+  }
+}
+
+/* Two links close on each other once the button is full. */
+.snap {
+  justify-self: center;
+  fill: none;
+  stroke-width: 6;
+  overflow: visible;
+}
+.snap__a {
+  stroke: var(--color-tox);
+}
+.snap__b {
+  stroke: var(--color-uv);
+}
+.snap__a,
+.snap__b {
+  animation: snap-a 520ms 900ms both cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.snap__b {
+  animation-name: snap-b;
+}
+@keyframes snap-a {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@keyframes snap-b {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+.snap[data-still] .snap__a,
+.snap[data-still] .snap__b {
+  animation: none;
+}
+.slow {
+  display: block;
+  margin-top: 6px;
+  color: var(--color-ice);
+}
+.txlink {
+  justify-self: center;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--color-tox);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+/* ---- The one-time link ---------------------------------------------------- */
+.handoff {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+}
+.handoff > .r-btn {
+  width: 100%;
+}
+.handoff p {
+  margin: 0;
+}
+.handoff__url {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.qr {
+  width: min(220px, 70vw);
+  aspect-ratio: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claimbtn[data-state='done'] .r-btn__face::before {
+    transition: none;
+    animation: none;
+  }
+  .claimbtn[data-state='done'] .r-btn__face {
+    transition: none;
+  }
+  .snap__a,
+  .snap__b {
+    animation: snap-fade 200ms both;
+  }
+  @keyframes snap-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* ---- /claim/[code], inside a wallet's browser ----------------------------- */
+.claimlink {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 24px 20px 48px;
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.claimlink__face {
+  justify-self: center;
+  width: min(220px, 60vw);
+}
+.claimlink__face .face {
+  --ratio: 1;
+}
+.claimlink__title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+.claimlink h1 {
+  margin: 8px 0;
+  font-size: clamp(30px, 8vw, 44px);
+}
+.claimlink .stack {
+  text-align: center;
+}
+.claimlink .wbtn__name {
+  text-align: left;
+}
+
+/* No grab handle on a desktop panel, so the title needs the room above it. */
+@media (min-width: 761px) {
+  .r-sheet__popup:has(.session) {
+    padding-top: 28px;
+  }
+}
+.r-sheet__popup:has(.session) {
+  scrollbar-color: #3a3a4a transparent;
+}

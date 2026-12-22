@@ -1,8 +1,12 @@
 'use client'
 // The machine chews. Every line is a stage that is really happening: the
 // upload is measured here, the rest is reported by the server. No percentages.
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ChewStage } from '@shared/flow.ts'
+import { isIOS } from '@/pwa/platform'
+import { usePing } from '@/pwa/push'
+import { Button } from '@/ui/Button'
+import '@/pwa/pwa.css'
 import { formatSent } from '@/lib/text'
 import { CopyLink } from './CopyLink'
 import { GooRim } from './GooRim'
@@ -21,6 +25,33 @@ const STEPS: Record<ChewStep, { at: number; line: string; spoken: string }> = {
 }
 const TRACK = ['Upload', 'Frames', 'Copies', 'Odds']
 const GOO = [0.01, 0.08, 0.15, 0.23]
+
+const never = () => () => {}
+
+/** While the machine works: a ping is offered where this device can get one. */
+function WhileYouWait() {
+  const { state, busy, failed, ping } = usePing('scoreReady')
+  if (state !== 'ready' && state !== 'on') return <p className="chew__note">Close this if you want. The result waits at this link.</p>
+  return (
+    <>
+      <p className="chew__note">Close this if you want. We’ll ping you.</p>
+      {state === 'on' ? (
+        <p className="pwa__done" role="status">
+          Notifications are on.
+        </p>
+      ) : (
+        <Button variant="second" busy={busy ? 'Turning on' : null} onClick={() => void ping()}>
+          Turn on notifications
+        </Button>
+      )}
+      {failed && (
+        <p className="chew__note" role="alert">
+          Couldn’t turn them on. Try again.
+        </p>
+      )}
+    </>
+  )
+}
 
 interface Props {
   step: ChewStep
@@ -41,6 +72,7 @@ export function Chewing({ step, sent = 0, total = 0, face, sha256, clipId, onCan
   let { line } = STEPS[step]
   if (step === 'uploading' && total > 0) line = `Uploading ${formatSent(sent, total)}`
   const scoring = at > 0
+  const iphone = useSyncExternalStore(never, isIOS, () => false)
 
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -97,7 +129,7 @@ export function Chewing({ step, sent = 0, total = 0, face, sha256, clipId, onCan
 
         {scoring && clipId ? (
           <>
-            <p className="chew__note">Close this if you want. The result waits at this link.</p>
+            <WhileYouWait />
             <CopyLink clipId={clipId} />
             {onAnother && (
               <button type="button" className="plainbtn plainbtn--quiet" onClick={onAnother}>
@@ -108,7 +140,9 @@ export function Chewing({ step, sent = 0, total = 0, face, sha256, clipId, onCan
         ) : (
           onCancel && (
             <>
-              <p className="chew__note">Keep this page open until it’s in. If it stops, you can resume.</p>
+              <p className="chew__note">
+                {iphone ? 'Keep Clipchain open until this finishes.' : 'Keep this page open until it’s in. If it stops, you can resume.'}
+              </p>
               <button type="button" className="plainbtn" onClick={onCancel}>
                 Cancel upload
               </button>

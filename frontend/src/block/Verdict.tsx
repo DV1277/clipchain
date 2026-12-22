@@ -3,11 +3,13 @@
 // one button) and, under it, the calm part (why, a question, the link).
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, WarningCircle } from '@phosphor-icons/react'
+import { useRouter } from 'next/navigation'
 import type { ApiConfig } from '@shared/api.ts'
 import type { FlowClip } from '@shared/flow.ts'
+import { TellMe } from '@/pwa/TellMe'
 import { Button } from '@/ui/Button'
 import { Glitch } from '@/ui/Glitch'
-import { openChain, openClaim, openNotify } from '@/session/entry'
+import { openClaim, openNotify } from '@/session/entry'
 import { formatDate, formatSol } from '@/lib/text'
 import { useShell } from './nav'
 import { titleOf, verdictOf, type Action } from './copy'
@@ -58,6 +60,7 @@ function Maw() {
 export function Verdict({ clip, config, face, reveal = false, error, note, preview = false, onAnother, onRetry, onResume }: Props) {
   const v = verdictOf(clip, config)
   const heading = useRef<HTMLHeadingElement>(null)
+  const router = useRouter()
 
   useEffect(() => {
     if (preview) return
@@ -81,7 +84,7 @@ export function Verdict({ clip, config, face, reveal = false, error, note, previ
       another: onAnother,
       notify: () => openNotify(clip),
       retry: onRetry,
-      chain: () => openChain(clip),
+      chain: () => router.push('/chain'),
       file: onAnother,
       resume: onResume ?? onAnother,
     }
@@ -166,10 +169,14 @@ export function Verdict({ clip, config, face, reveal = false, error, note, previ
                 <span className="r-vh"> (opens in a new tab)</span>
               </a>
             )}
-            {main && (
-              <Button wide variant="second" onClick={main.run}>
-                {main.label}
-              </Button>
+            {main && owner && v.action === 'notify' && !preview ? (
+              <TellMe label={main.label} />
+            ) : (
+              main && (
+                <Button wide variant="second" onClick={main.run}>
+                  {main.label}
+                </Button>
+              )
             )}
           </div>
         </div>

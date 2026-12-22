@@ -1,0 +1,61 @@
+'use client'
+// Everything the installed app needs on every page. Kept small: the rest is
+// loaded only when there is something to show or send.
+import { useEffect } from 'react'
+import dynamic from 'next/dynamic'
+import { usePathname, useRouter } from 'next/navigation'
+import './install'
+import { keepPages, register, useUpdateWaiting } from './register'
+
+const UpdateNotice = dynamic(() => import('./UpdateNotice'), { ssr: false })
+const InstallCard = dynamic(() => import('./InstallCard'), { ssr: false })
+
+export function Pwa() {
+  const path = usePathname()
+  const router = useRouter()
+  const update = useUpdateWaiting()
+
+  useEffect(() => {
+    register()
+  }, [])
+
+  // A tapped notification asks an open window to move itself.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'OPEN' && typeof event.data.url === 'string') router.push(event.data.url)
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [router])
+
+  // The pages people come back to are saved for when there is no signal.
+  useEffect(() => {
+    if (path === '/score' || path === '/chain' || path.startsWith('/clip/')) void keepPages(['/score', '/chain', path])
+  }, [path])
+
+  // A clip waiting for signal goes from wherever the app is open. /score does
+  // its own, so it is not sent from under someone picking another.
+  useEffect(() => {
+    if (path === '/score') return
+    const send = async () => {
+      if (!navigator.onLine) return
+      const { peekWaiting } = await import('./waiting')
+      const unfinished = localStorage.getItem('cc-resume') !== null
+      if (!unfinished && !(await peekWaiting())) return
+      const { resumeSaved } = await import('@/score/uploader')
+      await resumeSaved()
+    }
+    const go = () => void send().catch(() => {})
+    go()
+    window.addEventListener('online', go)
+    return () => window.removeEventListener('online', go)
+  }, [path])
+
+  return (
+    <>
+      {update && <UpdateNotice />}
+      {path === '/score' && <InstallCard />}
+    </>
+  )
+}

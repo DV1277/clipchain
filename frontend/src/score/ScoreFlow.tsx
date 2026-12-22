@@ -3,12 +3,16 @@
 // happened, so the two cannot disagree.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { WaitingScreen } from '@/pwa/WaitingScreen'
+import { peekWaiting, useWaiting } from '@/pwa/waiting'
+import '@/pwa/pwa.css'
 import type { FlowClip } from '@shared/flow.ts'
 import { Chewing } from '@/block/Chewing'
 import { ClipView } from '@/block/ClipView'
 import { HashFace, VideoFace } from '@/block/Face'
 import { Verdict } from '@/block/Verdict'
 import { useShell } from '@/block/nav'
+import { openSignIn } from '@/session/entry'
 import { Button } from '@/ui/Button'
 import { formatSent, formatSize } from '@/lib/text'
 import { takePendingFile } from './pending'
@@ -16,10 +20,11 @@ import { Picker } from './Picker'
 import { videoTypeOf } from './prepare'
 import { probeVideo } from './probe'
 import { useConfig } from './queries'
+import { takeShared } from './shared'
 import { sourceOf } from './sourceKey'
 import { hydrateQueue, keptClip, useQueue, type Job, type KeptClip } from './store'
 import { TrimScreen, type Picked } from './TrimScreen'
-import { discard, feed, resume, useRun } from './uploader'
+import { discard, feed, resume, resumeSaved, useRun } from './uploader'
 
 const useOnline = () =>
   useSyncExternalStore(
@@ -60,8 +65,15 @@ const halfClip = (clipId: string): FlowClip => ({
   stillUrl: null,
 })
 
+/** The one clip before signing in is used up. Signing in carries this one on. */
+const lockIn = () => openSignIn('lock', { onDone: () => void resume() })
+
 function Stopped({ job, error }: { job: Job; error: string | null }) {
   const config = useConfig()
+  const locked = useRun((s) => s.code === 'sign_in_required')
+  useEffect(() => {
+    if (locked) lockIn()
+  }, [locked])
   const [kept, setKept] = useState<KeptClip | null>(null)
   useEffect(() => {
     void keptClip(job.clipId).then(setKept)
@@ -76,7 +88,7 @@ function Stopped({ job, error }: { job: Job; error: string | null }) {
         <h1 className="r-big">Not started</h1>
         <p>Your clip is up, but the machine hasn’t started on it.</p>
         {error && <p role="alert">{error}</p>}
-        <Button onClick={() => void resume()}>Try again</Button>
+        <Button onClick={locked ? lockIn : () => void resume()}>{locked ? 'Lock it in' : 'Try again'}</Button>
         <button type="button" className="plainbtn" onClick={discard}>
           Feed it another
         </button>
@@ -111,6 +123,11 @@ export function ScoreFlow() {
   const [reading, setReading] = useState(false)
   const [pickError, setPickError] = useState<string | null>(null)
   const latest = useRef(0)
+  const waiting = useWaiting((s) => s.clip)
+  // Shared into the app from the gallery (Android): 1, or failed.
+  const shared = params.get('shared')
+  const [arriving, setArriving] = useState(shared !== null)
+  const taken = useRef(false)
 
   useEffect(() => {
     void hydrateQueue().then(async () => {
@@ -160,6 +177,36 @@ export function ScoreFlow() {
     if (file) void pick(file)
   }, [clipId, pick])
 
+  // A shared video is picked up like one dropped in the goo.
+  useEffect(() => {
+    if (shared === null || taken.current) return
+    taken.current = true
+    window.history.replaceState(null, '', '/score')
+    void takeShared().then(async (file) => {
+      await hydrateQueue()
+      useQueue.setState({ watching: null })
+      if (file) await pick(file)
+      else setPickError('That video didn’t arrive. Pick it here.')
+      setArriving(false)
+      taken.current = false
+    })
+  }, [shared, pick])
+
+  // A clip waiting for signal shows whether or not there is any yet.
+  useEffect(() => {
+    void peekWaiting()
+  }, [])
+
+  // A clip fed in with no signal, or an upload that lost it, carries on when the
+  // connection does. Not from under someone choosing a moment.
+  useEffect(() => {
+    if (picked || arriving) return
+    const go = () => void resumeSaved()
+    go()
+    window.addEventListener('online', go)
+    return () => window.removeEventListener('online', go)
+  }, [picked, arriving])
+
   // Once the upload has a session, the picker's copy is finished with.
   useEffect(() => {
     if ((run.stage === 'uploading' || run.stage === 'finishing') && job) drop()
@@ -167,7 +214,7 @@ export function ScoreFlow() {
 
   const busy = run.stage !== 'idle'
   // A clip sent earlier whose verdict has not been seen comes first.
-  const shown = clipId ?? (!busy && !picked && !job ? watching : null)
+  const shown = clipId ?? (!busy && !picked && !job && !arriving && !waiting ? watching : null)
 
   useEffect(() => {
     if (!clipId && shown) window.history.replaceState(null, '', `/score?clip=${encodeURIComponent(shown)}`)
@@ -200,19 +247,33 @@ export function ScoreFlow() {
 
   if (picked) {
     return (
-      <TrimScreen
-        key={picked.url}
-        picked={picked}
-        maxSeconds={config.maxClipSeconds}
-        error={run.error}
-        onFeed={(trim) => void feed(picked.file, trim, picked.probe?.duration ?? null, config.maxClipBytes, picked.source)}
-        onChange={() => {
-          useRun.setState({ error: null })
-          drop()
-        }}
-      />
+      <>
+        {!online && (
+          <p className="nosignal" role="status">
+            No signal. We’ll upload this when you’re back online and the app is open.
+          </p>
+        )}
+        <TrimScreen
+          key={picked.url}
+          picked={picked}
+          maxSeconds={config.maxClipSeconds}
+          error={run.error}
+          onFeed={(trim) => {
+            void feed(picked.file, trim, picked.probe?.duration ?? null, config.maxClipBytes, picked.source).then(() => {
+              // Held for signal: the waiting screen takes over.
+              if (useWaiting.getState().clip && useRun.getState().stage === 'idle') drop()
+            })
+          }}
+          onChange={() => {
+            useRun.setState({ error: null })
+            drop()
+          }}
+        />
+      </>
     )
   }
+
+  if (waiting) return <WaitingScreen clip={waiting} online={online} error={run.error} onSend={() => void resumeSaved()} onDiscard={discard} />
 
   if (job && hydrated) return <Stopped job={job} error={run.error} />
 

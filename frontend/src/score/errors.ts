@@ -14,6 +14,7 @@ const WORDS: Record<string, string> = {
   local_copy_gone: 'This device no longer has the clip. Pick it again.',
   invalid_request: 'The machine couldn’t read that. Reload the page and try again.',
   not_found: 'There’s no block at this link.',
+  sign_in_required: 'Sign in to feed the machine another clip. This one is up and waiting.',
 }
 
 const FALLBACK = 'Something broke on our side. Try again in a minute.'

@@ -98,9 +98,10 @@ export default function PrivacyPage() {
                 head={['What', 'Kept for']}
                 rows={[
                   ['The video: only the part you picked. If you trimmed it, the rest is never kept', `${RETENTION_DAYS} days, or less if you delete it or ask us to. Deleted at once if it is a duplicate or cannot be scored. An upload you never submit is deleted after about a day.`],
-                  ['A still frame, if one is made for your result', 'With your result.'],
+                  ['A still frame from your clip, shown only to you', 'Deleted with the video.'],
+                  ['When you ticked the box, and which part of the video you picked', 'No set limit.'],
                   ['Title, category and, if given, location', 'No set limit.'],
-                  ['Score, what the judges said, file hash and frame fingerprints', 'No set limit. The fingerprints are how copies are spotted.'],
+                  ['Score, what the judges said, file hash, frame fingerprints and a short code for the video you picked from', 'No set limit. These are how copies, and second clips cut from one video, are spotted.'],
                   ['Wallet address, if you connect one', 'No set limit.'],
                   ['A scrambled form of your network address, for daily limits', 'About 2 days, then removed from the clip.'],
                   ['Feedback you give on a score', 'No set limit.'],
@@ -118,11 +119,12 @@ export default function PrivacyPage() {
               <p>If sign-in is switched on, you can score one clip before signing in, and it moves to your account when you do.</p>
               <ul>
                 <li>With a wallet: we keep its address. You sign a message to prove it is yours. We never see your private key.</li>
-                <li>With Google or Apple: we receive your email address and whatever basic profile details that company shows you it will share.</li>
+                <li>With Google or Apple: we receive your email address and whatever basic profile details that company shows you it will share, and we keep the sign-in keys that company gives us for your account.</li>
                 <li>With an email code: we keep your email address.</li>
                 <li>With a passkey: we keep its public half. Your face or fingerprint stays on your device.</li>
               </ul>
-              <p>If you sign in, a cookie keeps you signed in for up to 30 days. Scripts cannot read it. Your wallet address is never used as your public name.</p>
+              <p>Feeding in a clip before signing in makes a temporary account for this browser, kept with a cookie. Signing in uses the same kind of cookie and keeps you signed in for up to 30 days. Scripts cannot read it. A temporary account with nothing in it is deleted after 7 days. Your wallet address is never used as your public name.</p>
+              <p>You can download what we hold about your account as a file from your account page.</p>
             </>
           ),
         },
@@ -155,7 +157,7 @@ export default function PrivacyPage() {
           title: 'Counting and tracking',
           body: (
             <p>
-              There are no advertising or third-party analytics trackers. If we count steps, such as how many clips were picked, scored or claimed, we count them in our own database. Your browser keeps small notes for the site to work, such as whether you already sent feedback.
+              There are no advertising or third-party analytics trackers. If we count steps, such as how many clips were picked, scored or claimed, we count them in our own database. Your browser keeps small notes for the site to work, such as whether you already sent feedback, and keeps the last video you fed in until its upload finishes, so a dropped connection can pick up where it stopped. It also keeps a copy of your clip list and your last 50 results so they open without a connection. Signing out clears that copy.
             </p>
           ),
         },
