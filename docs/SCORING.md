@@ -6,7 +6,7 @@ Scoring version 2.0. The code is in `backend/src/scoring/`.
 
 ## 1. Preparing the clip
 
-The server makes a small MP4 copy with no metadata: at most 720 lines on the short side, 30 frames a second and 60 seconds. Both models get the same copy. They never see the uploader's title, location, category or filename.
+Both models get the same small MP4 copy with no metadata: H.264, at most 720 lines on the short side, 30 frames a second and 60 seconds. The website makes it in the browser before uploading, at about 1.2 Mbps, and the server checks it and removes metadata again. When a browser cannot, the server makes it with ffmpeg at up to 1.5 Mbps, which is how every clip in the test below was made. They never see the uploader's title, location, category or filename.
 
 ## 2. Two separate answers
 

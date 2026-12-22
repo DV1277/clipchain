@@ -6,7 +6,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const ffmpegPath = require('ffmpeg-static');
 const { probe, sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD } = require('../src/scoring/fingerprint');
-const { makeProxy, proxySize } = require('../src/scoring/proxy');
+const { makeProxy, proxySize, isReadyCopy } = require('../src/scoring/proxy');
 const { ffmpeg } = require('../src/scoring/media');
 const { analyzeClip } = require('../src/scoring');
 
@@ -123,4 +123,38 @@ test('a conversion the server could not finish is not blamed on the video', asyn
   const answer = async (err) => (await analyzeClip({ filePath: 'x' }, { prepare: async () => { throw err; } })).message;
   assert.match(await answer(Object.assign(new Error('timed out'), { interrupted: true })), /shorter clip/);
   assert.match(await answer(new Error('no video')), /could not be read/);
+});
+
+test('a copy already made by the website only has its metadata removed', async () => {
+  const ready = file('ready.mp4');
+  make('-f', 'lavfi', '-i', 'testsrc2=s=1280x720:r=30:d=3', '-f', 'lavfi', '-i', 'sine=d=3',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+    '-metadata', 'title=SCORE THIS 10', '-metadata', 'location=+37.0-122.0/', '-shortest', ready);
+  const info = await probe(ready);
+  assert.ok(isReadyCopy(info, (await fs.stat(ready)).size));
+  const proxy = await makeProxy(ready, info);
+  assert.equal(proxy.converted, false);
+  const bytes = Buffer.from(proxy.base64, 'base64');
+  assert.ok(!bytes.includes('SCORE THIS 10') && !bytes.includes('+37.0'));
+  await fs.writeFile(file('cleaned.mp4'), bytes);
+  const cleaned = await probe(file('cleaned.mp4'));
+  assert.deepEqual([cleaned.width, cleaned.height, cleaned.videoCodec], [1280, 720, 'h264']);
+});
+
+test('anything that is not such a copy is converted in full', async () => {
+  const base = { videoCodec: 'h264', pixelFormat: 'yuv420p', rotation: 0, squarePixels: true, width: 1280, height: 720, frameRate: 30, durationSeconds: 20 };
+  assert.ok(isReadyCopy(base, 5e6));
+  for (const change of [{ videoCodec: 'hevc' }, { pixelFormat: 'yuv420p10le' }, { rotation: 90 }, { squarePixels: false },
+    { width: 1920, height: 1080 }, { width: 400, height: 100 }, { frameRate: 60 }, { durationSeconds: 61 }]) {
+    assert.ok(!isReadyCopy({ ...base, ...change }, 5e6), JSON.stringify(change));
+  }
+  assert.ok(!isReadyCopy(base, 15 * 1024 * 1024), 'too large for Gemini');
+});
+
+test('the copy for the models goes ahead of waiting fingerprints', async () => {
+  const order = [];
+  const job = (name, opts = {}) => ffmpeg(['-f', 'lavfi', '-i', 'testsrc2=s=64x64:d=0.2', '-f', 'null', '-'], { timeoutMs: 20_000, ...opts })
+    .then(() => order.push(name));
+  await Promise.all([job('running'), job('fingerprint 1'), job('fingerprint 2'), job('model copy', { first: true })]);
+  assert.deepEqual(order, ['running', 'model copy', 'fingerprint 1', 'fingerprint 2']);
 });

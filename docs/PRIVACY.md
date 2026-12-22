@@ -33,7 +33,7 @@ There are no accounts, and the code has no analytics or advertising trackers. Th
 
 ## AI providers
 
-Both receive a smaller copy of the clip with its metadata removed, such as GPS location and device. They still receive the picture and sound. They do not receive your title, location, category, wallet or filename from us.
+Both receive a smaller copy of the clip with its metadata removed, such as GPS location and device. Where your browser can, that copy is made on your own device, so the original file and its metadata never leave it. They still receive the picture and sound. They do not receive your title, location, category, wallet or filename from us.
 
 ### Google (Gemini API)
 

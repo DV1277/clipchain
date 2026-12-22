@@ -65,6 +65,18 @@ test('near duplicate is rejected, a different clip is not', async (t) => {
   assert.equal(different.status, 'scored');
 });
 
+test('the fingerprint is taken while the models work', async (t) => {
+  const h = await withApp(t);
+  let modelsStarted;
+  const started = new Promise((resolve) => { modelsStarted = resolve; });
+  const { analyzeClip, frameHashes } = h.analyzer;
+  h.analyzer.analyzeClip = (args) => { modelsStarted(); return analyzeClip(args); };
+  // Waiting for the models here would hang if the two ran one after the other.
+  h.analyzer.frameHashes = async (filePath) => { await started; return frameHashes(filePath); };
+  const clip = await h.submit(unique({ scoreX10: 80 }), newWallet());
+  assert.deepEqual([clip.status, clip.stages.fingerprint], ['scored', 'done']);
+});
+
 test('two copies analysed at the same time: only one becomes payable', async (t) => {
   const h = await withApp(t);
   const spec = unique();
@@ -101,7 +113,9 @@ test('a clip waiting for review blocks the same and similar files', async (t) =>
   assert.equal(first.status, 'needs_review');
   assert.equal((await h.submit(spec, newWallet())).duplicate.kind, 'exact');
   assert.equal((await h.submit(unique({ frames: ['a', 'b'] }), newWallet())).duplicate.kind, 'near');
-  assert.equal(h.analyzer.calls, 1);
+  // An exact copy is stopped before the AI. A near copy is found while the
+  // models work, so it costs one AI call but is still never paid.
+  assert.equal(h.analyzer.calls, 2);
 });
 
 test('the check made while saving applies the same review rule', async (t) => {

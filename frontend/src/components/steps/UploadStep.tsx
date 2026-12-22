@@ -3,6 +3,7 @@ import { DragEvent, useEffect, useRef, useState } from 'react'
 import { ApiConfig, createUpload, putFile } from '@/lib/api'
 import { Button, Notice, Panel, StepHeader } from '@/components/ui'
 import { errorText, formatSize } from '@/lib/text'
+import { shrinkClip } from '@/lib/shrink'
 
 const TYPES = ['video/mp4', 'video/quicktime', 'video/webm']
 const BY_EXTENSION: Record<string, string> = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' }
@@ -46,6 +47,7 @@ export default function UploadStep({
   const [agreed, setAgreed] = useState(false)
   const [checking, setChecking] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
+  const [preparing, setPreparing] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -84,11 +86,19 @@ export default function UploadStep({
     const controller = new AbortController()
     abort.current = controller
     try {
-      const { clipId, upload: target } = await createUpload(picked.contentType, picked.file.size)
-      await putFile(target, picked.file, setProgress, controller.signal)
+      // Shrinking here makes scoring take seconds instead of minutes. If this
+      // browser cannot, the original goes up and the server converts it.
+      setPreparing(true)
+      const small = await shrinkClip(picked.file, { onProgress: setProgress, signal: controller.signal })
+      setPreparing(false)
+      setProgress(0)
+      const body = small ?? picked.file
+      const { clipId, upload: target } = await createUpload(small ? 'video/mp4' : picked.contentType, body.size)
+      await putFile(target, body, setProgress, controller.signal)
       onUploaded(clipId, picked.file.name)
     } catch (err) {
       if (!controller.signal.aborted) setError(errorText(err))
+      setPreparing(false)
       setProgress(null)
     }
   }
@@ -180,12 +190,12 @@ export default function UploadStep({
       {progress !== null ? (
         <div className="flex flex-col gap-3">
           <div className="flex justify-between text-soft">
-            <span>{percentDone < 100 ? 'Uploading' : 'Finishing the upload'}</span>
+            <span>{preparing ? 'Preparing the clip on this device' : percentDone < 100 ? 'Uploading' : 'Finishing the upload'}</span>
             <span className="tabular-nums text-cyan">{percentDone}%</span>
           </div>
           <div
             role="progressbar"
-            aria-label="Upload progress"
+            aria-label={preparing ? 'Preparing progress' : 'Upload progress'}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percentDone}

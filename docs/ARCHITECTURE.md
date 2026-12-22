@@ -27,12 +27,13 @@ stateDiagram-v2
   needs_review --> rejected: person rejects
 ```
 
-1. The browser asks for an upload. The server picks a random storage name, so the original filename is never sent. The link works for 10 minutes and only for the declared size and type.
-2. The browser uploads straight to the bucket. In local development it uploads to the API.
-3. The browser sends the title, category, optional location and wallet. A `null` wallet means demo mode.
-4. The server checks the real file size and the daily limits, then queues the clip.
-5. It downloads the clip, checks that it is a video of 60 seconds or less, fingerprints it and looks for duplicates. Only then does it call the AI models. If the main Gemini model fails, a second Gemini model is tried before Gemini counts as unavailable.
-6. The website checks the clip every 2 seconds until it is finished.
+1. The browser makes the small copy of the clip that the models watch (see [SCORING.md](SCORING.md)), using the phone's or computer's own video hardware, and removes its metadata. If the browser cannot, it uploads the original instead.
+2. The browser asks for an upload. The server picks a random storage name, so the original filename is never sent. The link works for 10 minutes and only for the declared size and type.
+3. The browser uploads straight to the bucket. In local development it uploads to the API.
+4. The browser sends the title, category, optional location and wallet. A `null` wallet means demo mode.
+5. The server checks the real file size and the daily limits, then queues the clip.
+6. It downloads the clip and checks that it is a video of 60 seconds or less. An exact copy of an earlier clip is refused here, before any AI is used. Then it calls the AI models and, at the same time, fingerprints the clip. A near copy is refused when the result is saved, so it costs one AI call but is never paid. A copy made by the browser only has its metadata removed again; anything else is converted on the server, which takes about a minute instead of seconds. If the main Gemini model fails, a second Gemini model is tried before Gemini counts as unavailable.
+7. The website checks the clip every 2 seconds until it is finished.
 
 If the server restarts, unfinished clips continue. After three attempts a clip is marked as `error`.
 

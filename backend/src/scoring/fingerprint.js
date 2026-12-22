@@ -57,11 +57,16 @@ async function probe(filePath) {
   // size a viewer sees, which is also what ffmpeg outputs.
   const rotation = Number(stream.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? stream.tags?.rotate ?? 0);
   const sideways = Math.abs(rotation) % 180 === 90;
+  const [num, den] = String(stream.avg_frame_rate || '0/0').split('/').map(Number);
   return {
     durationSeconds: Math.round(durationSeconds * 1000) / 1000,
     width: sideways ? stream.height : stream.width,
     height: sideways ? stream.width : stream.height,
     videoCodec: stream.codec_name,
+    pixelFormat: stream.pix_fmt,
+    rotation,
+    frameRate: den ? num / den : null,
+    squarePixels: [undefined, '0:1', '1:1'].includes(stream.sample_aspect_ratio),
   };
 }
 
