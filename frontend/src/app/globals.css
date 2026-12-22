@@ -1,6 +1,62 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #0b0b0f;
+  --color-panel: #08080c;
+  --color-cyan: #22d3ee;
+  --color-lime: #86c74a;
+  --color-soft: #c6cbd4;
+  --color-mute: #9ca4b1;
+  --color-warn: #fbbf24;
+  --color-danger: #fca5a5;
+
+  --font-display: var(--font-orbitron), sans-serif;
+  --font-sans: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Proof of Rare. The new look, used by new screens only until the old ones
+     are replaced. Text on tox is always void. See OVERHAUL.md section 6. */
+  --color-void: #030305;
+  --color-tox: #14f195;
+  --color-uv: #9945ff;
+  --color-ice: #e9fff4;
+  --color-ash: #a4afb0;
+  --color-hot: #ff3d81;
+
+  --font-big: var(--font-stalinist-one), Impact, sans-serif;
+  --font-ui: var(--font-chakra-petch), system-ui, sans-serif;
+  --font-data: var(--font-kode-mono), ui-monospace, monospace;
+
+  /* Cut corners: 14px off the top left and bottom right. */
+  --cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/* Tailwind v3 gave buttons a pointer cursor. v4 does not, so keep the old behaviour. */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 html,
 body {

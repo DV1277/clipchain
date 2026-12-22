@@ -22,7 +22,7 @@ const STATE: Record<StageState, { label: string; color: string }> = {
 }
 
 function StageIcon({ state }: { state: StageState }) {
-  const box = 'flex h-8 w-8 shrink-0 items-center justify-center rounded border'
+  const box = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border'
   if (state === 'running') return <span className="h-8 w-8 shrink-0 animate-spin rounded-full border-2 border-cyan border-t-transparent" />
   if (state === 'done')
     return (

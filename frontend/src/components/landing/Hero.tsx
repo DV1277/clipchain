@@ -31,7 +31,7 @@ function ExampleReceipt() {
       />
       <div className="scanlines relative overflow-hidden rounded-xl border border-cyan/25 bg-panel shadow-[0_24px_48px_rgba(0,0,0,0.6)]">
         <figcaption className="flex items-center justify-between border-b border-cyan/15 bg-cyan/5 px-4 py-3">
-          <span className="font-display text-xs font-bold tracking-[0.1em] text-cyan">EXAMPLE RECEIPT</span>
+          <span className="font-display text-xs font-bold tracking-widest text-cyan">EXAMPLE RECEIPT</span>
           <span className="text-sm text-mute">Not a real clip</span>
         </figcaption>
 
@@ -59,7 +59,7 @@ function ExampleReceipt() {
               {WAVEFORM.map((h, i) => (
                 <motion.div
                   key={i}
-                  className="w-1 rounded-sm bg-cyan opacity-65"
+                  className="w-1 rounded-xs bg-cyan opacity-65"
                   style={{ height: h }}
                   animate={still ? undefined : { height: [h, h * 0.4, h] }}
                   transition={{ duration: 0.8 + (i % 4) * 0.2, repeat: Infinity, ease: 'easeInOut', delay: i * 0.06 }}
@@ -153,7 +153,7 @@ export default function Hero() {
     <>
       <nav
         aria-label="Main"
-        className="sticky top-0 z-50 flex items-center justify-between gap-3 border-b border-cyan/10 bg-ink/95 px-4 py-2.5 backdrop-blur sm:px-8"
+        className="sticky top-0 z-50 flex items-center justify-between gap-3 border-b border-cyan/10 bg-ink/95 px-4 py-2.5 backdrop-blur-sm sm:px-8"
       >
         <Logo />
         <div className="hidden items-center gap-8 md:flex">
@@ -167,7 +167,7 @@ export default function Hero() {
             GitHub
           </ExternalLink>
         </div>
-        <Link href="/app" className={`${buttonStyle.primary} !min-h-11 !rounded-lg !px-4 !py-2 !text-xs`}>
+        <Link href="/app" className={`${buttonStyle.primary} min-h-11! rounded-lg! px-4! py-2! text-xs!`}>
           Score a clip
         </Link>
       </nav>

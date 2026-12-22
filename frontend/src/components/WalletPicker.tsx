@@ -22,7 +22,7 @@ const WALLETS = [
 ]
 
 const ROW =
-  'flex min-h-14 w-full items-center gap-3 rounded-xl border border-white/20 bg-white/[0.03] px-4 py-3 text-left transition hover:border-cyan disabled:opacity-60'
+  'flex min-h-14 w-full items-center gap-3 rounded-xl border border-white/20 bg-white/3 px-4 py-3 text-left transition hover:border-cyan disabled:opacity-60'
 
 export default function WalletPicker() {
   const { wallets, wallet, select, connect } = useWallet()
@@ -81,7 +81,7 @@ export default function WalletPicker() {
         const label = (
           <>
             {/* A data URI shipped with the adapter package. */}
-            {icon && <img src={icon} alt="" width={28} height={28} className="rounded" />}
+            {icon && <img src={icon} alt="" width={28} height={28} className="rounded-sm" />}
             <span className="flex-1 font-semibold text-white">{name}</span>
           </>
         )
@@ -127,7 +127,7 @@ export default function WalletPicker() {
 
 export function DevnetHelp() {
   return (
-    <details className="group rounded-xl border border-white/15 bg-white/[0.03]">
+    <details className="group rounded-xl border border-white/15 bg-white/3">
       <summary className="min-h-11 cursor-pointer px-4 py-3 font-semibold text-white">
         How to see devnet SOL in your wallet
       </summary>

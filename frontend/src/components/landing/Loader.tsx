@@ -40,7 +40,7 @@ export default function Loader({ visible }: LoaderProps) {
           aria-hidden
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.9, ease: [0.4, 0, 0.2, 1] } }}
-          className="fixed inset-0 z-[100] flex items-center justify-center"
+          className="fixed inset-0 z-100 flex items-center justify-center"
           style={{ backgroundColor: '#0b0b0f' }}
         >
           {/* Faint radial glow behind text */}

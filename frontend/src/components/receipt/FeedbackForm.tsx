@@ -35,7 +35,7 @@ function Choice<T extends string>({
         {options.map(([id, label]) => (
           <label
             key={id}
-            className="flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-white/25 px-2 text-center text-white transition hover:border-cyan has-[:checked]:border-cyan has-[:checked]:bg-cyan has-[:checked]:font-semibold has-[:checked]:text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan"
+            className="flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-white/25 px-2 text-center text-white transition hover:border-cyan has-checked:border-cyan has-checked:bg-cyan has-checked:font-semibold has-checked:text-ink has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-cyan"
           >
             <input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} className="sr-only" />
             {label}

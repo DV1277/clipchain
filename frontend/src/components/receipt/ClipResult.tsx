@@ -56,7 +56,7 @@ export default function ClipResult({
         <StepHeader title={scored ? 'Rarity score' : outcomeTitle(clip)} step={step} />
         {clip.title && (
           <p className="-mt-3 text-soft">
-            <span className="break-words text-lg font-medium text-white">{clip.title}</span>
+            <span className="wrap-break-word text-lg font-medium text-white">{clip.title}</span>
             <br />
             {[clip.category, clip.location, new Date(clip.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })]
               .filter(Boolean)
@@ -64,7 +64,7 @@ export default function ClipResult({
           </p>
         )}
         {receipt?.review && (
-          <p className="self-start rounded border border-cyan/40 bg-cyan/10 px-3 py-1.5 font-medium text-cyan">
+          <p className="self-start rounded-sm border border-cyan/40 bg-cyan/10 px-3 py-1.5 font-medium text-cyan">
             Reviewed by a person on{' '}
             {new Date(receipt.review.reviewedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
           </p>
@@ -73,7 +73,7 @@ export default function ClipResult({
       </Panel>
 
       {scored && (
-        <Panel className={payout?.eligible ? '!border-lime/40' : ''}>
+        <Panel className={payout?.eligible ? 'border-lime/40!' : ''}>
           <div>
             <SectionTitle>Bounty</SectionTitle>
             <p className={`mt-3 font-display text-3xl font-bold ${payout?.eligible ? 'text-lime' : 'text-soft'}`}>
@@ -130,7 +130,7 @@ export default function ClipResult({
                   <span className="w-5 shrink-0 font-mono text-mute">{i + 1}</span>
                   <span className="min-w-0 flex-1 leading-relaxed">
                     <span className="block font-semibold text-white">{s.label}</span>
-                    <span className="break-words text-soft">{s.value}</span>
+                    <span className="wrap-break-word text-soft">{s.value}</span>
                   </span>
                 </li>
               ))}
@@ -138,7 +138,7 @@ export default function ClipResult({
             {humanStep && (
               <div className="rounded-xl border border-cyan/40 bg-cyan/10 p-4 leading-relaxed">
                 <p className="font-semibold text-white">Final decision, by a person</p>
-                <p className="break-words text-soft">{humanStep.value}</p>
+                <p className="wrap-break-word text-soft">{humanStep.value}</p>
               </div>
             )}
           </div>

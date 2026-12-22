@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ButtonHTMLAttributes, ReactNode, useEffect, useRef } from 'react'
 
 const BUTTON_BASE =
-  'inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl px-5 py-3 text-center font-display text-[0.8rem] font-bold uppercase tracking-[0.1em] transition disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl px-5 py-3 text-center font-display text-[0.8rem] font-bold uppercase tracking-widest transition disabled:cursor-not-allowed disabled:opacity-50'
 
 export const buttonStyle = {
   primary: `${BUTTON_BASE} bg-cyan text-ink shadow-[0_0_24px_rgba(34,211,238,0.25)] hover:bg-[#5be0f3]`,
@@ -54,7 +54,7 @@ export function StepHeader({ title, step, focus = true }: { title: string; step?
 
 export function SectionTitle({ children, id }: { children: ReactNode; id?: string }) {
   return (
-    <h2 id={id} className="font-display text-sm font-bold uppercase tracking-[0.1em] text-white">
+    <h2 id={id} className="font-display text-sm font-bold uppercase tracking-widest text-white">
       {children}
     </h2>
   )
@@ -103,7 +103,7 @@ export function Logo() {
         height={32}
         className="h-7 w-auto drop-shadow-[0_0_8px_rgba(34,211,238,0.55)] sm:h-8"
       />
-      <span className="font-display text-sm font-bold tracking-[0.1em] text-white sm:text-[0.95rem]">CLIPCHAIN</span>
+      <span className="font-display text-sm font-bold tracking-widest text-white sm:text-[0.95rem]">CLIPCHAIN</span>
     </Link>
   )
 }

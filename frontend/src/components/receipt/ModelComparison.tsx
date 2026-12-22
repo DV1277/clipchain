@@ -54,7 +54,7 @@ export default function ModelComparison({ receipt }: { receipt: Receipt }) {
             </tr>
             <tr>
               {models.map((m) => (
-                <td key={m.provider} className="break-words pb-2.5 pr-3 align-top font-medium text-white">
+                <td key={m.provider} className="wrap-break-word pb-2.5 pr-3 align-top font-medium text-white">
                   {row.value(m)}
                 </td>
               ))}
@@ -65,7 +65,7 @@ export default function ModelComparison({ receipt }: { receipt: Receipt }) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         {models.map((m) => (
-            <div key={m.provider} className="rounded-xl border border-white/15 bg-white/[0.03] p-4">
+            <div key={m.provider} className="rounded-xl border border-white/15 bg-white/3 p-4">
               <h3 className="mb-2 font-semibold text-white">{providerName(m.provider)} in its own words</h3>
               <p className="leading-relaxed text-soft">{m.description}</p>
               {m.evidence?.length > 0 && (
