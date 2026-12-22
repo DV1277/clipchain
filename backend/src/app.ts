@@ -2,27 +2,73 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { rateLimit } from 'express-rate-limit';
-import { ApiError } from './lib/errors.ts';
+import { ApiError, asyncRoute } from './lib/errors.ts';
 import { TRUSTED_PROXIES, createIpHasher } from './lib/ip.ts';
 import { createPipeline } from './clips/pipeline.ts';
 import { createRetention } from './clips/retention.ts';
 import { createClaims } from './payout/claims.ts';
+import { CLIENT_HEADER, createAuth } from './auth/index.ts';
+import { createSessions, sameOrigin } from './auth/session.ts';
+import { clearOldHits, takeHit } from './auth/limits.ts';
+import { redact } from './auth/redact.ts';
 import metaRoutes from './routes/meta.ts';
 import uploadRoutes from './routes/uploads.ts';
 import clipRoutes from './routes/clips.ts';
 import claimRoutes from './routes/claims.ts';
 import feedbackRoutes from './routes/feedback.ts';
+import meRoutes from './routes/me.ts';
+import walletRoutes from './routes/wallets.ts';
+import chainRoutes from './routes/chain.ts';
+import claimClipRoutes from './routes/claim.ts';
+import handoffRoutes from './routes/handoffs.ts';
 
-// Short-term limits against scripts. Counts live in memory, which is enough for
-// one server; the daily limits that protect money are counted in the database.
-function createLimiter(enabled) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// New temporary accounts per network address per hour.
+const TEMPORARY_PER_HOUR = 30;
+
+const HOUR_MS = 60 * 60 * 1000;
+
+// Where express-rate-limit keeps one limit's counts: a row per caller in the
+// database, so every server counts together and a restart forgets nothing.
+function databaseStore({ db, clock, name }) {
+  return {
+    localKeys: false,
+    prefix: `${name}:`, // tells the limits apart for the library's own checks
+    async increment(key) {
+      const now = clock();
+      const { rows: [row] } = await db.query(
+        `INSERT INTO request_limits AS r (name, client_hash, hits, resets_at) VALUES ($1, $2, 1, $3)
+         ON CONFLICT (name, client_hash) DO UPDATE SET
+           hits = CASE WHEN r.resets_at <= $4 THEN 1 ELSE LEAST(r.hits, 1000000) + 1 END,
+           resets_at = CASE WHEN r.resets_at <= $4 THEN excluded.resets_at ELSE r.resets_at END
+         RETURNING hits, resets_at`,
+        [name, key, new Date(now.getTime() + HOUR_MS), now],
+      );
+      return { totalHits: row.hits, resetTime: new Date(row.resets_at) };
+    },
+    async decrement(key) {
+      await db.query('UPDATE request_limits SET hits = GREATEST(hits - 1, 0) WHERE name = $1 AND client_hash = $2', [name, key]);
+    },
+    async resetKey(key) {
+      await db.query('DELETE FROM request_limits WHERE name = $1 AND client_hash = $2', [name, key]);
+    },
+  };
+}
+
+// Short-term limits against scripts, per hour and per hashed IP address. The
+// daily limits that protect money are counted separately, from the clips.
+function createLimiter({ enabled, db, clock, hashIp }) {
   return (name, { perHour }) => (enabled
     ? rateLimit({
-      windowMs: 60 * 60 * 1000,
+      windowMs: HOUR_MS,
       limit: perHour,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
       identifier: name,
+      store: databaseStore({ db, clock, name }),
+      keyGenerator: (req) => hashIp(req.ip),
+      // hashIp groups IPv6 by subnet, which this check cannot see.
+      validate: { keyGeneratorIpFallback: false },
       handler: (req, res, next) => next(new ApiError(429, 'rate_limited', 'Too many requests. Please wait a while and try again.')),
     })
     : (req, res, next) => next());
@@ -30,18 +76,37 @@ function createLimiter(enabled) {
 
 // Required: config, db (migrated), storage, payoutDriver, analyzer.
 // Optional, mostly for tests: clock, logger, rateLimits, claimOptions,
-// pipelineOptions ({ work: false } leaves scoring to a separate worker).
+// pipelineOptions ({ work: false } leaves scoring to a separate worker),
+// testUserHeader (tests only: the X-Test-User header says who is asking).
+// emailSender (see auth/email.ts; null switches email sign-in off).
 function createApp({
   config, db, storage, payoutDriver, analyzer,
   clock = () => new Date(), logger = console, rateLimits = true, claimOptions = {}, pipelineOptions = {},
+  testUserHeader = false, emailSender = undefined,
 }) {
-  const shared = { config, db, storage, analyzer, driver: payoutDriver, clock, logger };
+  // Checked first, so nothing else can fail before this does.
+  if (testUserHeader && config.env !== 'test') throw new Error('testUserHeader is for tests only.');
+  const shared ={ config, db, storage, analyzer, driver: payoutDriver, clock, logger };
   const services = {
     pipeline: createPipeline({ ...shared, ...pipelineOptions }),
     claims: createClaims({ ...shared, ...claimOptions }),
     runRetention: createRetention(shared),
   };
-  const context = { ...shared, ...services, limiter: createLimiter(rateLimits), hashIp: createIpHasher(db) };
+  const hashIp = createIpHasher(db);
+  const auth = createAuth({ config, db, clock, logger, rateLimits, emailSender });
+  const sessions = createSessions({
+    auth,
+    hashIp,
+    limitTemporary: async (req) => {
+      if (!rateLimits) return;
+      const now = clock();
+      await clearOldHits(db, now);
+      if (!await takeHit(db, { key: `temporary:${await hashIp(req.ip)}`, max: TEMPORARY_PER_HOUR, now })) {
+        throw new ApiError(429, 'rate_limited', 'Too many requests. Please wait a while and try again.');
+      }
+    },
+  });
+  const context = { ...shared, ...services, auth, sessions, limiter: createLimiter({ enabled: rateLimits, db, clock, hashIp }), hashIp };
 
   const app = express();
   app.locals.services = services;
@@ -52,9 +117,45 @@ function createApp({
     methods: ['GET', 'POST', 'PUT'],
     allowedHeaders: ['Content-Type'],
   }));
+  // Better Auth reads JSON itself, so it comes before the JSON parser. The body
+  // is collected here only to cap its size.
+  const ownOrigin = sameOrigin(config.frontendUrl);
+  // Apple and Google return to /callback/ from their own pages; the OAuth state
+  // protects those. Every other write has to come from our website.
+  app.use('/api/auth', (req, res, next) => (req.path.startsWith('/callback/') ? next() : ownOrigin(req, res, next)));
+  app.all('/api/auth/*', express.text({ type: () => true, limit: '64kb' }), asyncRoute(async (req, res) => {
+    if (typeof req.body !== 'string') req.body = undefined;
+    // Set here, over anything the client sent, so it cannot be chosen.
+    req.headers[CLIENT_HEADER] = await auth.clientKey(req, hashIp);
+    await auth.handler(req, res);
+  }));
+  app.use('/api', ownOrigin, sessions.load);
   app.use(express.json({ limit: '16kb' }));
+  app.post('/api/uploads', sessions.ensureUser);
+  // A deleted clip is gone for every route, whichever file it is in.
+  app.use('/api/clips/:id', asyncRoute(async (req, res, next) => {
+    if (UUID.test(req.params.id)) {
+      const { rows } = await db.query('SELECT 1 FROM clips WHERE id = $1 AND deleted_at IS NOT NULL', [req.params.id]);
+      if (rows.length) throw new ApiError(404, 'not_found', 'There is no clip with that id.');
+    }
+    next();
+  }));
 
-  for (const routes of [metaRoutes, uploadRoutes, clipRoutes, claimRoutes, feedbackRoutes]) {
+  // Sign-in sets req.userId. This stands in for it in tests, where anyone could
+  // claim to be anyone, so it cannot be turned on anywhere else.
+  if (testUserHeader) {
+    if (config.env !== 'test') throw new Error('testUserHeader is for tests only.');
+    app.use('/api', (req: express.Request & { userId?: string | null }, res, next) => {
+      req.userId = req.get('x-test-user') || null;
+      next();
+    });
+  }
+
+  const routers = [
+    metaRoutes, uploadRoutes, clipRoutes, claimRoutes, feedbackRoutes,
+    meRoutes, walletRoutes, chainRoutes, claimClipRoutes, handoffRoutes,
+  ];
+  for (const routes of routers) {
     app.use('/api', routes(context));
   }
 
@@ -64,7 +165,9 @@ function createApp({
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     const known = toApiError(err);
-    if (!known) logger.error(`[http] ${req.method} ${req.path}:`, err.stack || err.message);
+    // A handoff code in a path is a secret, and errors can quote their input.
+    const path = req.path.replace(/\/handoffs\/[^/]+/, '/handoffs/[code]');
+    if (!known) logger.error(`[http] ${req.method} ${path}:`, redact(err.stack || err.message));
     const { status, code, message }: { status: number; code: string; message: string } = known
       || { status: 500, code: 'internal_error', message: 'Something went wrong on our side. Please try again.' };
     return res.status(status).json({ error: { code, message } });

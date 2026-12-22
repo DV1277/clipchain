@@ -27,6 +27,36 @@ function text(value, name, { max, required = false }) {
   return clean || null;
 }
 
+// Seconds into the uploaded file, or null when not given. The worker checks them
+// again against the real length.
+function trimPoints({ trimStart, trimEnd }, maxSeconds) {
+  const read = (value, name) => {
+    if (value === undefined || value === null) return null;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 86_400) {
+      throw invalid(`${name} must be a number of seconds, 0 or more.`);
+    }
+    return value;
+  };
+  const start = read(trimStart, 'trimStart');
+  const end = read(trimEnd, 'trimEnd');
+  if (end !== null) {
+    const kept = end - (start ?? 0);
+    if (!(kept >= 0.1)) throw invalid('trimEnd must be at least a tenth of a second after trimStart.');
+    // 70.1 - 10.1 is a hair over 60 in floating point.
+    if (kept > maxSeconds + 0.05) {
+      throw new ApiError(400, 'clip_too_long', `The part you keep must be ${maxSeconds} seconds or shorter.`);
+    }
+  }
+  return { start, end };
+}
+
+// The browser's name for the video that was picked (SOURCE_KEY in shared/flow.ts).
+function sourceKeyInput(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || !/^[0-9a-f]{64}$/.test(value)) throw invalid('sourceKey must be 64 lowercase hex characters.');
+  return value;
+}
+
 function oneOf(value, name, options) {
   if (!options.includes(value)) throw invalid(`${name} must be one of: ${options.join(', ')}.`);
   return value;
@@ -56,4 +86,4 @@ function body(req) {
   return value;
 }
 
-export { CATEGORIES, EXTENSIONS, invalid, clipId, text, oneOf, wallet, signatureBytes, body };
+export { CATEGORIES, EXTENSIONS, invalid, clipId, text, trimPoints, sourceKeyInput, oneOf, wallet, signatureBytes, body };

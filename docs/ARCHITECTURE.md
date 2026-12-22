@@ -4,6 +4,7 @@
 |---|---|---|
 | Website | `frontend/` | Next.js, TypeScript, Tailwind CSS |
 | API | `backend/` | Node.js 22.18+ running TypeScript directly, Express 4 |
+| Accounts | `backend/src/auth/` | Better Auth, with our own Sign In With Solana |
 | Database | `backend/src/db/` | Postgres, or embedded PGlite when `DATABASE_URL` is empty |
 | Clip storage | `backend/src/storage/` | Any S3-compatible bucket, or local disk when `S3_BUCKET` is empty |
 | Scoring | `backend/src/scoring/` | ffmpeg, Gemini, TwelveLabs |
@@ -18,7 +19,7 @@ By default the API is one process. It scores clips from a job queue (two at a ti
 ```mermaid
 stateDiagram-v2
   [*] --> awaiting_upload: POST /uploads
-  awaiting_upload --> processing: POST /clips/:id/process
+  awaiting_upload --> processing: POST /clips/:id/score
   processing --> scored
   processing --> needs_review
   processing --> duplicate
@@ -28,19 +29,40 @@ stateDiagram-v2
   needs_review --> rejected: person rejects
 ```
 
-1. The browser makes the small copy of the clip that the models watch (see [SCORING.md](SCORING.md)), using the phone's or computer's own video hardware, and removes its metadata. If the browser cannot, it uploads the original instead.
-2. The browser asks for an upload. The server picks a random storage name, so the original filename is never sent. The link works for 10 minutes and only for the declared size and type.
-3. The browser uploads straight to the bucket. In local development it uploads to the API.
-4. The browser sends the title, category, optional location and wallet. A `null` wallet means demo mode.
-5. The server checks the real file size and the daily limits, then queues the clip.
-6. It downloads the clip and checks that it is a video of 60 seconds or less. An exact copy of an earlier clip is refused here, before any AI is used. Then it calls the AI models and, at the same time, fingerprints the clip. A near copy is refused when the result is saved, so it costs one AI call but is never paid. A copy made by the browser only has its metadata removed again; anything else is converted on the server, which takes about a minute instead of seconds. If the main Gemini model fails, a second Gemini model is tried before Gemini counts as unavailable.
-7. The website checks the clip every 2 seconds until it is finished.
+1. The browser asks for an upload. The server picks a random storage name, so the original filename is never sent, and starts a multipart upload: parts of 8 MiB, or one part for a smaller file. Each part has its own link, which works for 1 hour and only for that part's length.
+2. The browser sends the parts straight to the bucket, in any order. In local development it sends them to the API, to links that are signed and expire the same way.
+3. To resume after a reload or a dropped connection, the browser asks what has arrived (`GET /uploads/:id`) and for fresh links (`POST /uploads/:id/parts`). To finish, it calls `/complete` with no body. The server lists the parts itself, so the browser never reads ETag headers, and checks that every part is there and that they add up to the declared size.
+4. The browser sends `confirmed: true`, the trim points if it did not cut the video itself, and `sourceKey`, a sampled hash of the video that was picked (`POST /clips/:id/score`). No title, category or wallet is asked for.
+5. The server checks the real file size and the daily limits, records when consent was given, and queues the clip.
+6. The worker downloads it and works out `upload_key`, the same sampled hash of the file that arrived. If another clip already holds that video (see [duplicate rules](#duplicate-rules)), this one ends here, before any AI.
+7. With trim points, the worker cuts that part out: the pictures are copied untouched when the cut starts on a keyframe, and converted to the models' size otherwise. The length limit applies to the kept part. The cut file then replaces the upload and the original is deleted. It takes one still frame (JPEG, at most 720 pixels on the long side, stored privately).
+8. An exact copy of an earlier clip is refused here, before any AI is used. Then the worker calls the AI models and, at the same time, fingerprints the clip. A near copy is refused when the result is saved, so it costs one AI call but is never paid. A copy made by the browser only has its metadata removed again; anything else is converted on the server, which takes about a minute instead of seconds. If the main Gemini model fails, a second Gemini model is tried before Gemini counts as unavailable.
+9. When the models agree on how rare the clip is, their name for the event becomes its title. A title the owner typed is never replaced. The category they named picks the examples on the receipt.
+10. The website checks the clip every 2 seconds until it is finished. `chewStage` says which real step it is on: `reading_frames` (download, cut and still), `hunting_copies` (fingerprint) or `weighing_odds` (the models and the score).
+
+The old way in still works while the old website uses it: one `PUT` of the whole file, using the `upload` link that `POST /uploads` also returns, then `POST /clips/:id/process` with a title, category, location and wallet, where a `null` wallet means demo mode.
+
+For local development, `ANALYZER=fake` replaces both models with made-up readings chosen by the file's hash, so the whole flow runs with no keys. The server refuses it when `NODE_ENV=production`.
 
 Jobs are rows in the `jobs` table. A worker takes one with `FOR UPDATE SKIP LOCKED` and holds it with a 90-second lease that it renews every 30 seconds. If a worker stops mid-clip, the lease runs out and any worker takes the job over. After three attempts a clip is marked as `error`.
 
+## Accounts
+
+The website passes `/api/*` on to the API (`API_ORIGIN` in `frontend/next.config.js`), so the browser talks to one address and the session cookie is first-party. Every request gets `req.userId` (or `null`) before any route sees it.
+
+| Who | How they get an account | What moves to it |
+|---|---|---|
+| Not signed in, uploading | A temporary account, made by the first upload | |
+| Wallet | Signs a one-time message. The first time, this makes the account | Clips sent in earlier with that address |
+| Google, Apple, email code | Signs in. A passkey can be added afterwards | |
+| Temporary, then signing in | As above | The temporary account's clips, then it is deleted |
+| Signed in, then signing with another wallet | The wallet is added. If it has its own account with clips, the person is asked first | Everything, after they confirm |
+
+Deleting a clip or an account removes the video, title and result. The row stays with the file fingerprints and any payment, so the same file cannot be paid again.
+
 ## API
 
-All paths start with `/api`. Errors look like `{ "error": { "code": "...", "message": "..." } }`.
+All paths start with `/api`. Errors look like `{ "error": { "code": "...", "message": "..." } }`, except under `/api/auth`, which answers `{ "code": "...", "message": "..." }`. Request and response types for the account and claim routes are in `shared/account.ts`.
 
 | Method and path | Purpose |
 |---|---|
@@ -48,12 +70,41 @@ All paths start with `/api`. Errors look like `{ "error": { "code": "...", "mess
 | `GET /config` | Cluster, limits and bounty rules |
 | `GET /stats` | Clips scored, payouts confirmed, SOL paid and wallets paid, counted from the database |
 | `POST /uploads` | Start an upload with `contentType` and `size`. MP4, MOV and WebM are accepted |
-| `PUT /uploads/local/:clipId` | Receive the file. Local storage only |
-| `POST /clips/:id/process` | Submit details and start scoring |
-| `GET /clips/:id` | Status, receipt and payout. Anyone with the ID can read it. Never includes the video |
+| `GET /uploads/:id` | Which parts have arrived |
+| `POST /uploads/:id/parts` | Fresh links for some parts |
+| `POST /uploads/:id/complete` | Join the parts |
+| `PUT /uploads/local/:clipId/parts/:n` | Receive one part. Local storage only |
+| `PUT /uploads/local/:clipId` | Receive a whole file (old website). Local storage only |
+| `POST /clips/:id/score` | Confirm, give trim points and start scoring |
+| `POST /clips/:id/process` | Old website: submit details and start scoring |
+| `GET /clips/:id` | Status, receipt and payout. Anyone with the ID can read it. Never includes the video. The wallet and the still frame are shown to the owner only |
+| `GET /clips/:id/still` | The still frame. Owner only |
 | `POST /claims/challenge` | Get a message to sign |
 | `POST /claims` | Send the signature and claim the bounty |
 | `POST /feedback` | Say whether the score felt right |
+| `/auth/*` | Google, Apple, email code, passkey, wallet (`/auth/siws/nonce`, `/auth/sign-in/siws`), sign out |
+| `GET, PATCH, DELETE /me` | Profile and handle, delete the account |
+| `DELETE /me/methods/:kind/:id` | Remove a way to sign in, never the last one |
+| `GET, POST, DELETE /me/wallets` | Wallets. `PUT /me/wallets/:address/primary`, `POST /me/wallets/join` |
+| `GET /clips` | Your own clips, newest first, a page at a time |
+| `PATCH, DELETE /clips/:id` | Rename or delete your clip |
+| `POST /clips/:id/claim` | Pay a wallet verified on your account |
+| `POST /handoffs`, `GET /handoffs/:code`, `POST /handoffs/:code/claim` | A one-time link to claim on another device |
+
+A clip that belongs to an account can only be uploaded to, scored and pictured by that account. To anyone else its upload looks like it does not exist. The request shapes are in [`shared/flow.ts`](../shared/flow.ts).
+
+| Upload and scoring error | Status | Meaning |
+|---|---|---|
+| `clip_too_large` | 413 | The file is over the size limit |
+| `clip_too_long` | 400 | The trim points keep more than the length limit |
+| `link_expired` | 403 | The part link is old or altered (local storage; a bucket answers 403 itself) |
+| `upload_incomplete` | 409 | Not every part has arrived |
+| `size_mismatch` | 409 | The parts do not add up to the declared size |
+| `upload_complete` | 409 | Parts were asked for after the file had arrived |
+| `upload_missing` | 409 | No file, or the upload expired |
+| `already_submitted` | 409 | The clip is already being scored or has been |
+| `daily_limit_reached` | 429 | A daily limit, by account, address, wallet or whole site |
+| `rate_limited` | 429 | An hourly limit on requests |
 
 | Claim error | Status | Meaning |
 |---|---|---|
@@ -69,11 +120,16 @@ All paths start with `/api`. Errors look like `{ "error": { "code": "...", "mess
 
 | Table | Holds |
 |---|---|
-| `clips` | Upload details, title, category, location, wallet, fingerprints, score, receipt, status |
+| `clips` | Upload details, owner, title, category, location, wallet, trim points, still frame, source keys, fingerprints, score, receipt, status |
 | `claims` | One row per paid clip: wallet, amount, signature, status. `clip_id` and `clip_hash` are both unique |
 | `claim_challenges` | Messages waiting to be signed |
+| `users`, `sessions`, `accounts`, `passkeys`, `verifications` | Better Auth: people, sign-ins and one-time values |
+| `wallets` | Wallets proven by a signature, one primary per account |
+| `handoffs` | One-time claim links, by the hash of their code |
+| `rate_limits`, `auth_limit_hits` | Sign-in limits |
 | `feedback` | Answers to the feedback questions |
 | `app_settings` | The random salt used to hash IP addresses |
+| `rate_limits` | Hourly request counts per limit and hashed IP address, shared by every server |
 
 Scores are stored as whole tenths (8.7 is `87`) and amounts as lamports, so no money maths uses decimals.
 
@@ -83,7 +139,7 @@ The risk is paying twice. Suppose the server sends SOL and crashes before record
 
 A Solana transaction's signature is known as soon as it is signed, before it is sent. So the order is:
 
-1. **Reserve.** In one locked database transaction: use up the challenge, check the daily cap and create the claim.
+1. **Reserve.** In one locked database transaction: check who is asking (a signed challenge, the clip's owner with a wallet verified on their account, or a one-time link), check the daily cap and create the claim.
 2. **Sign** the transfer without sending it.
 3. **Save the signature**, only if the claim does not have one yet. If two requests race, one wins and the other drops its unsent transfer.
 4. **Send**, then follow the status.
@@ -106,7 +162,9 @@ The formula exists in both `backend/src/payout/formula.ts` and the program. Befo
 
 ## Duplicate rules
 
-Two clips match if their files are identical (SHA-256) or their frame fingerprints are at least 85% similar.
+Two clips match if their files are identical (SHA-256), their frame fingerprints are at least 85% similar, or they come from the same video.
+
+**Same video.** A clip is known by two hashes of sampled bytes (`SOURCE_KEY` in [`shared/flow.ts`](../shared/flow.ts)): `upload_key`, of the file that arrived, and `source_key`, which the browser declares for the video that was picked (`upload_key` if it declares none). A new clip is refused as a duplicate, of kind `source`, if either of its keys equals either key of a clip that is being processed or blocks by the table below. The worker checks and records the keys under one lock, so two parts of one video cannot both get through. A person cannot approve a held clip once another from its video has been scored.
 
 | Earlier clip | Blocks a new copy? |
 |---|---|
@@ -117,6 +175,8 @@ Two clips match if their files are identical (SHA-256) or their frame fingerprin
 
 Without this, the same file could be sent again and again until it scored higher. Demo clips are not checked, so trying a clip without a wallet does not cost you the bounty.
 
-The check runs twice: before the AI models are called, and again under a lock when the result is saved. This covers two copies that arrive at the same time.
+The file and frame checks run twice: before the AI models are called, and again under a lock when the result is saved. This covers two copies that arrive at the same time. The same-video check runs once, before the models.
+
+**Retried jobs.** A trimmed clip is marked `trim_applied` in the same statement that points it at the cut file, so a job that runs again uses that file and does not cut it a second time.
 
 Near-duplicate search compares each new clip with every earlier one. That is fine for thousands of clips, not for millions.

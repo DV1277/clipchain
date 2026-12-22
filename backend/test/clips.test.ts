@@ -80,10 +80,11 @@ test('the fingerprint is taken while the models work', async (t) => {
 
 test('two copies analysed at the same time: only one becomes payable', async (t) => {
   const h = await withApp(t);
-  const spec = unique();
+  // Different files with the same pictures, so both reach the models.
+  const copy = () => unique({ frames: ['same'] });
   let open;
   h.analyzer.gate = new Promise((resolve) => { open = resolve; });
-  const ids = [await h.upload(spec), await h.upload(spec)];
+  const ids = [await h.upload(copy()), await h.upload(copy())];
   for (const id of ids) await h.process(id, newWallet()).expect(202);
   while (h.analyzer.calls < 2) await new Promise((resolve) => { setTimeout(resolve, 5); });
   open();
@@ -123,11 +124,11 @@ test('the check made while saving applies the same review rule', async (t) => {
   const h = await withApp(t);
   // Both copies pass the first check, then finish one after the other.
   const race = async (agreement, secondOutcome) => {
-    const spec = unique({ frames: [`race-${agreement}-${secondOutcome}`] });
+    const copy = () => unique({ frames: [`race-${agreement}-${secondOutcome}`] });
     const { analyzeClip } = h.analyzer;
     const finish = [];
     h.analyzer.analyzeClip = () => new Promise((resolve) => { finish.push(resolve); });
-    const ids = [await h.upload(spec), await h.upload(spec)];
+    const ids = [await h.upload(copy()), await h.upload(copy())];
     for (const [i, id] of ids.entries()) {
       await h.process(id, newWallet()).expect(202);
       while (finish.length <= i) await new Promise((resolve) => { setTimeout(resolve, 5); });
@@ -283,6 +284,9 @@ test('health, config, stats, feedback, 404, CORS and headers', async (t) => {
   const feedback = { clipId: clip.id, scoreFeltRight: 'yes', reasonClear: 'partly', comment: 'ok' };
   assert.deepEqual((await h.api().post('/api/feedback').send(feedback).expect(201)).body, { ok: true });
   await h.api().post('/api/feedback').send({ ...feedback, reasonClear: 'maybe' }).expect(400);
+  // The new result screen sends one answer and no reason question.
+  await h.api().post('/api/feedback').send({ clipId: clip.id, scoreFeltRight: 'too_high' }).expect(201);
+  await h.api().post('/api/feedback').send({ clipId: clip.id, scoreFeltRight: 'way_off' }).expect(400);
   await h.api().post('/api/feedback').send({ ...feedback, clipId: '00000000-0000-4000-8000-000000000000' }).expect(404);
 });
 

@@ -2,7 +2,7 @@ import { lock } from '../db/index.ts';
 import { ApiError } from '../lib/errors.ts';
 import { clipId, invalid, text } from '../lib/validate.ts';
 import { payoutFor } from './bounty.ts';
-import { findDuplicate } from './duplicates.ts';
+import { findDuplicate, findSameSource } from './duplicates.ts';
 
 // Decisions a person makes about clips the models could not settle. Nothing
 // here sends money: an approved clip is claimed by its owner like any other.
@@ -58,7 +58,10 @@ function createReview({ db, storage, config, matcher, clock = () => new Date() }
     const scoreX10 = parseScore(score);
     return decide(id, async (tx, clip) => {
       const print = { clipId: clip.id, sha256: clip.sha256, hashes: clip.frame_hashes || [] };
-      const duplicate = await findDuplicate(tx, print, matcher);
+      // A clip held because one model was missing does not hold its video, so
+      // another clip from it may have been scored since.
+      const duplicate = await findDuplicate(tx, print, matcher)
+        ?? await findSameSource(tx, clip.id, [clip.upload_key, clip.source_key]);
       if (duplicate) {
         throw new ApiError(409, 'duplicate', `This clip matches clip ${duplicate.id} (${duplicate.kind}), which already has a verdict or is waiting for one. Decide on that clip, or reject this one.`);
       }

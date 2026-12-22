@@ -1,6 +1,6 @@
 import { bountyLamports, LAMPORTS_PER_SOL } from '../payout/formula.ts';
 
-// What a scored clip earns, with a sentence that explains it. Used for scores
+// A scored clip's bounty, with a sentence that explains it. Used for scores
 // set by the models and for scores set by a person.
 function payoutFor({ demo, scoreX10 }, bounty) {
   const lamports = bountyLamports(scoreX10, bounty);
@@ -9,9 +9,9 @@ function payoutFor({ demo, scoreX10 }, bounty) {
     return { lamports: 0, reason: `Clips need a score of ${(bounty.minScoreX10 / 10).toFixed(1)} or higher to be paid.` };
   }
   if (demo) {
-    return { lamports: 0, reason: `Demo clips are never paid. With a wallet, this score would earn ${sol} SOL.` };
+    return { lamports: 0, reason: `Demo clips are never paid. With a wallet, the bounty for this score would be ${sol} test SOL.` };
   }
-  return { lamports, reason: `This score earns ${sol} SOL.` };
+  return { lamports, reason: `The bounty for this score is ${sol} test SOL.` };
 }
 
 export { payoutFor };

@@ -53,11 +53,15 @@ Browsers upload straight to R2, so R2 has to allow your website. Without this ru
 
 11. Select **Save**. Come back and edit this after step 6, when you know the real address.
 
+Videos are sent in parts with `PUT`, from the site's origin only. No `ExposeHeaders` entry is needed: the browser never reads the `ETag` of a part, because the API lists the parts itself. Part links carry no extra headers. `Content-Type` stays allowed for the old single upload.
+
 **Add a safety net for deletion (recommended)**
 
 The API deletes clips after `CLIP_RETENTION_DAYS`. A bucket rule still deletes them if the API is switched off.
 
 12. In the same **Settings** page, under **Object Lifecycle Rules**, select **Add rule**. Set the prefix to `clips/` and delete objects 31 days after upload (one day longer than `CLIP_RETENTION_DAYS`).
+13. Add the same rule for the prefix `stills/`, which holds one frame of each clip.
+14. Check that unfinished multipart uploads are aborted automatically. R2 has a rule for this by default (7 days). The API already aborts them after a day, so this only matters if it is switched off.
 
 Sources: [CORS](https://developers.cloudflare.com/r2/buckets/cors/), [API tokens](https://developers.cloudflare.com/r2/api/tokens/), [lifecycle rules](https://developers.cloudflare.com/r2/buckets/object-lifecycles/).
 
@@ -113,6 +117,8 @@ Then send devnet SOL to the address from [faucet.solana.com](https://faucet.sola
 Good to know:
 
 - Render only asks for the secrets once. Later changes are made in the service's **Environment** page.
+- Never set `ANALYZER=fake` on a server. It makes up scores, and the API refuses to start with it when `NODE_ENV=production`.
+- Hourly request limits and daily limits are both counted in the database, so two servers count together.
 - `render.yaml` uses `0.5c-512mb`, the smallest paid plan. The free plan sleeps after 15 minutes without traffic and takes about a minute to wake.
 - The browser makes the small video copy, so the server's work per clip is light. In a container with that plan's limits (half a CPU, 512 MB) and a real Postgres, phone-style clips were scored 14 to 15 seconds after the upload, using at most 111 MB. Most of that is the two AI models.
 - Browsers that cannot convert video upload the original, and the server converts it: about a minute for a 20-second 1080p clip, about 3 minutes for 60 seconds of 1080p or 15 seconds of 4K. If many clips arrive that way, change `plan` to `1c-2g` ($25 a month, billed by the second), which roughly halves those times.
@@ -128,7 +134,7 @@ Sources: [Blueprints](https://render.com/docs/infrastructure-as-code), [Blueprin
 The API can leave scoring to a second process, so the process that opens uploaded videos never holds the payout key. It costs a second Render service (about $7 a month).
 
 1. In `render.yaml`, remove the `#` from the `clipchain-worker` block and set `SCORING_WORKER` to `separate` on the API.
-2. Give the worker the same `DATABASE_URL`, `S3_*`, `GEMINI_*` and `TWELVELABS_*` values as the API. Never give it `ORACLE_SECRET_KEY` or `TREASURY_SECRET_KEY`.
+2. Give the worker the same `DATABASE_URL`, `S3_*`, `GEMINI_*` and `TWELVELABS_*` values as the API. It also needs `MAX_CLIP_SECONDS` and `MAX_CLIP_BYTES` if you changed them. Never give it `ORACLE_SECRET_KEY` or `TREASURY_SECRET_KEY`.
 3. Deploy. The API's log says clips are scored by the separate worker, and the worker's log lists the clips it picked up.
 
 ## 6. Vercel (website)
@@ -184,7 +190,7 @@ npm run review -- approve <id> <score>
 npm run review -- reject <id> "<reason>"
 ```
 
-It never sends money. `show` gives a private link to the video. Check often, because the video is deleted after 30 days by default.
+It never sends money. `show` gives a private link to the video, which for a trimmed clip is only the part that was scored. Check often, because the video is deleted after 30 days by default.
 
 The database locking has been tested on the embedded database only so far, not on a hosted Postgres. Before you invite people, test a double claim on your deployment.
 
@@ -192,7 +198,7 @@ The database locking has been tested on the embedded database only so far, not o
 
 | Symptom | Likely cause |
 |---|---|
-| Upload fails at once, with a CORS error in the browser console | `AllowedOrigins` in R2 does not exactly match the site address |
+| Upload fails at once, with a CORS error in the browser console | `AllowedOrigins` in R2 does not exactly match the site address, or `PUT` is not allowed |
 | Every other API call fails with a CORS error | `FRONTEND_URL` in Render does not exactly match the site address |
 | The site calls `localhost:3001` | `NEXT_PUBLIC_API_URL` was missing when Vercel built the site. Add it and redeploy |
 | The API stops at startup with a message about S3 keys | `S3_BUCKET` is set but a key is missing |

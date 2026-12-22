@@ -3,7 +3,7 @@ import { asyncRoute } from '../lib/errors.ts';
 import { CATEGORIES } from '../lib/validate.ts';
 import { LAMPORTS_PER_SOL } from '../payout/formula.ts';
 
-export default function metaRoutes({ db, config, driver, logger }) {
+export default function metaRoutes({ db, config, driver, logger, auth }) {
   const router = Router();
   const { cluster, payoutMode, programId } = config.solana;
 
@@ -30,6 +30,7 @@ export default function metaRoutes({ db, config, driver, logger }) {
       maxClipBytes: config.limits.maxClipBytes,
       retentionDays: config.limits.retentionDays,
       categories: CATEGORIES,
+      auth: auth.enabled,
     });
   });
 

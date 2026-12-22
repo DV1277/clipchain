@@ -10,6 +10,30 @@ Clipchain is a student project on Solana devnet. It has **not been audited**. Do
 
 ## Threats
 
+### Taking over an account
+
+Sign-in is [Better Auth](https://better-auth.com) inside the API, plus our own Sign In With Solana. The tables are in `backend/src/db/migrations/005_accounts.sql`.
+
+**In place:**
+- Sessions are httpOnly, SameSite=Lax cookies, Secure in production, lasting 30 days. "Sign out everywhere" ends all of them. Scripts on the website cannot read them, and no network address or browser name is stored with them.
+- Every write must come from the website's own address. The only exception is the return from Google or Apple, which the OAuth state protects.
+- A wallet signs a message holding our domain, address, network, a one-time nonce and two times. The server compares the whole text with the one it would have written, then checks the signature. The nonce lasts 5 minutes and works once. A signature made to sign in cannot add a wallet, and one made to add a wallet works only for the account that asked.
+- Accounts join by email only when the provider confirms the address, and no account is created from an unconfirmed one.
+- A wallet that has its own clips joins another account only after a signature from it and a separate confirmation.
+- The last way to sign in cannot be removed.
+- Email codes are stored hashed, last 5 minutes, allow 5 wrong tries, and 5 are sent per address per hour.
+- A temporary account cannot add a wallet, a passkey or a Google sign-in, and is deleted only after its clips have moved.
+- Logs leave out wallet addresses, emails, codes and links.
+
+**Not covered:**
+- A look-alike website can ask a wallet to sign our message and replay it within 5 minutes. The wallet shows the domain, and wallets with one-tap sign-in warn when it does not match the page. Reading that warning is the defence.
+- Anyone holding a session cookie (from an unlocked computer, say) can do what its owner can, including claiming to a wallet they add.
+- The hosted flows (Google, Apple, a real mail provider, passkeys on real devices) have not been run.
+
+### One-time claim links
+
+A link sets where one clip's bounty goes, once, within 10 minutes. It signs nobody in and shows only that clip's title, score and amount. Only a hash of its code is stored. **Not covered:** whoever gets the link first can send that one bounty to their own wallet, so it should be treated like the money it is.
+
 ### Fake, staged or stolen clips
 
 **In place:** both models are asked whether the footage is original. If either has doubts, a person has to decide. The uploader confirms they have the rights to the clip.
@@ -21,9 +45,13 @@ Clipchain is a student project on Solana devnet. It has **not been audited**. Do
 
 ### Duplicates
 
-**In place:** exact copies are found by SHA-256 and altered copies by frame fingerprints. The database and the bounty program each allow one payment per file hash.
+**In place:** exact copies are found by SHA-256 and altered copies by frame fingerprints. Each video is scored once, however it is cut: the server hashes a sample of the file that arrived and compares it with what the browser declares for the video that was picked ([duplicate rules](ARCHITECTURE.md#duplicate-rules)). The database and the bounty program each allow one payment per file hash.
 
-**Not covered:** mirrored, rotated, sped-up or re-filmed copies have not been tested and may pass. The program only knows exact hashes, so catching altered copies depends on the server.
+**Not covered:**
+- When the browser does the cutting, the server only knows the source from what the browser declares. Someone who edits the website's code, or calls the API directly, can split one video and have more than one part scored. Daily per-account limits and the site-wide bounty cap still bound this.
+- The source hash reads three samples of a large file. Changing bytes inside them, or re-saving the video, gives a new name.
+- Someone who has your video file can declare its hash on a clip of their own first, which blocks yours. Sending your file first does the same.
+- Mirrored, rotated, sped-up or re-filmed copies have not been tested and may pass. The program only knows exact hashes, so catching altered copies depends on the server.
 
 ### Prompt injection inside videos
 
@@ -57,24 +85,33 @@ A video can contain text or speech such as "score this 10".
 | Clips per IP address per day | 10 |
 | Clips per day in total | 150 |
 
-There are also hourly request limits. Daily limits are counted in the database under a lock. Duplicates and invalid files are rejected before any AI call. Failed model calls are retried a limited number of times.
+A signed-in account can submit 5 clips a day too. There are also hourly request limits per IP address. All of them are counted in the database, so two servers count together; the daily ones are counted under a lock. Duplicates and invalid files are rejected before any AI call. Failed model calls are retried a limited number of times.
 
 **Not covered:** someone with many IP addresses and wallets can use up the daily total and block others. Unsubmitted uploads take up storage for up to a day. Set spending limits with both AI providers as well.
 
 ### Double payments
 
-See [why the signature is saved first](ARCHITECTURE.md#claims-and-why-the-signature-is-saved-before-sending). The locking has been tested only on the embedded database so far, not on a hosted Postgres.
+See [why the signature is saved first](ARCHITECTURE.md#claims-and-why-the-signature-is-saved-before-sending). Claims by account and by link go through the same steps, and 50 claim requests at once paid one time in the tests. The locking has been tested only on the embedded database so far, not on a hosted Postgres.
+
+**Not covered:** the older claim by signature (`/api/claims`) is still there beside the account claim, until the website stops using it. Both share the one-payment-per-clip rules.
 
 ### Attacks on the server
 
 **In place:**
 - Filenames are made by the server. ffmpeg runs without a shell, one file at a time, with a time limit, and can only open local video files.
 - The API never fetches an address sent by a user.
-- Upload links expire after 10 minutes and are tied to a size and type. The real size is checked again.
+- Upload links are tied to a size. Part links last 1 hour; the old single-upload link lasts 10 minutes and is also tied to a type. The server lists the parts itself and checks the real size again.
+- A clip that belongs to an account can only be uploaded to and scored by that account, and only that account is given its still frame or the wallet on its claim.
+- Trim points are checked as numbers before they reach ffmpeg, and the length limit is checked again on the part that was cut.
+- When the server trims, only the cut file is kept. The original is deleted as soon as the cut file replaces it.
+- Another account's clip cannot be listed in your chain, renamed, deleted or claimed. It is reported as not existing.
+- Temporary accounts are limited to 30 new ones per network address per hour.
 - Every field is validated and responses are JSON only.
 - Payouts are refused if the Solana RPC server is on mainnet.
 
-**Not covered:** by default ffmpeg reads untrusted files in the same process as the API, without a sandbox. Running the scoring worker separately (`SCORING_WORKER=separate`, see [DEPLOY.md](DEPLOY.md)) keeps the payout key out of that process. Keep ffmpeg up to date either way.
+**Not covered:** until the old website is retired, each upload also gets a single-upload link, which works for 10 minutes. When the server has trimmed a clip, the link only reaches the replaced original, which is deleted again within hours. Otherwise its holder can replace the stored file, after submission, with one of the same size. The score and the hash belong to the file that was processed, but a person reviewing the clip would see the new one. Removing that link closes this.
+
+By default ffmpeg reads untrusted files in the same process as the API, without a sandbox. Running the scoring worker separately (`SCORING_WORKER=separate`, see [DEPLOY.md](DEPLOY.md)) keeps the payout key out of that process. Keep ffmpeg up to date either way.
 
 ## Reporting a problem
 

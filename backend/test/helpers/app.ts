@@ -17,10 +17,13 @@ const testConfig = (root) => ({
   publicApiUrl: 'http://api.test',
   localObjectsDir: path.join(root, 'objects'),
   tmpDir: path.join(root, 'tmp'),
+  uploads: { partBytes: 8 * 1024 * 1024, linkSeconds: 3600 },
+  analyzer: { kind: 'live', fakeDelayMs: 0 },
   solana: { cluster: 'devnet', payoutMode: 'treasury', programId: null },
   bounty: { coefficientLamports: 1_000_000, minScoreX10: 60, maxPayoutLamports: 100_000_000, dailyCapLamports: 1_000_000_000 },
   limits: {
     maxClipBytes: 1000, maxClipSeconds: 60, clipsPerWalletPerDay: 100, clipsPerIpPerDay: 100, clipsPerDayTotal: 1000, retentionDays: 30,
+    clipsBeforeSignIn: 1, clipsPerIpBeforeSignIn: 2,
   },
 });
 
@@ -62,6 +65,26 @@ function fakeAnalyzer() {
   return analyzer;
 }
 
+// Stands in for ffmpeg's cut and still frame, on the same JSON "videos". A cut
+// keeps the description and changes the length and, so the hash, the bytes.
+function fakeVideo() {
+  const video = {
+    cuts: [],
+    stills: 0,
+    async trim(filePath, { start, end }, info, outputBase) {
+      video.cuts.push({ start, end });
+      const output = `${outputBase}.mp4`;
+      fs.writeFileSync(output, JSON.stringify({ ...readSpec(filePath), seconds: end - start, cut: [start, end] }));
+      return output;
+    },
+    async still(_input, output) {
+      video.stills += 1;
+      fs.writeFileSync(output, 'a jpeg');
+    },
+  };
+  return video;
+}
+
 // Stands in for Solana. `landed` is the ledger: what was really paid.
 function fakeDriver() {
   const driver = {
@@ -88,22 +111,31 @@ function fakeDriver() {
   return driver;
 }
 
-async function createHarness({ rateLimits = false, tweak = null, work = true }: { rateLimits?: boolean; tweak?: (config: any) => void; work?: boolean } = {}) {
+// `analyzer` and `video` replace the fakes, for tests with real video files.
+type Options = { rateLimits?: boolean; tweak?: (config: any) => void; work?: boolean; testUserHeader?: boolean; appOptions?: object; analyzer?: any; video?: any };
+
+async function createHarness({ rateLimits = false, tweak = null, work = true, testUserHeader = false, appOptions = {}, ...replace }: Options = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'clipchain-test-'));
   const config = testConfig(root);
   if (tweak) tweak(config);
   const db = await openDatabase();
   await migrate(db);
   const storage = createLocalStorage(config);
-  const analyzer = fakeAnalyzer();
+  const analyzer = replace.analyzer ?? fakeAnalyzer();
+  const video = 'video' in replace ? replace.video : fakeVideo();
   const driver = fakeDriver();
   const time = { offset: 0 };
   const clock = () => new Date(Date.now() + time.offset);
   const build = () => createApp({
-    config, db, storage, analyzer, payoutDriver: driver, clock, rateLimits, logger: { error() {} }, claimOptions: { confirmWaitMs: 60, pollMs: 5 }, pipelineOptions: { pollMs: 0, work },
+    config, db, storage, analyzer, payoutDriver: driver, clock, rateLimits, testUserHeader, logger: { error() {} },
+    claimOptions: { confirmWaitMs: 60, pollMs: 5 }, pipelineOptions: { pollMs: 0, work, ...(video && { video }) },
+    ...appOptions,
   });
+  const as = (user) => (user ? { 'X-Test-User': user } : {});
+  // The path and query of a link the server gave out.
+  const local = (url) => { const { pathname, search } = new URL(url); return pathname + search; };
   const h = {
-    root, config, db, storage, analyzer, driver, clock, app: build(),
+    root, config, db, storage, analyzer, video, driver, clock, app: build(), local,
     restart() {
       h.services().pipeline.stop(0);
       h.app = build();
@@ -112,6 +144,30 @@ async function createHarness({ rateLimits = false, tweak = null, work = true }: 
     api: () => request(h.app),
     services: () => h.app.locals.services,
 
+    // ---- the new flow -----------------------------------------------------------
+    start: (size, user = null, contentType = 'video/mp4') => h.api().post('/api/uploads').set(as(user)).send({ contentType, size }),
+    putPart: (link, bytes) => h.api().put(local(link.url)).send(bytes),
+    complete: (id, user = null) => h.api().post(`/api/uploads/${id}/complete`).set(as(user)),
+    async uploadInParts(spec, user = null, contentType = 'video/mp4') {
+      const bytes = Buffer.isBuffer(spec) ? spec : Buffer.from(JSON.stringify(spec));
+      const { body } = await h.start(bytes.length, user, contentType).expect(201);
+      for (const link of body.parts) {
+        const at = (link.partNumber - 1) * body.partSize;
+        await h.putPart(link, bytes.subarray(at, at + body.partSize)).expect(200);
+      }
+      await h.complete(body.clipId, user).expect(200);
+      return body.clipId;
+    },
+    score: (id, user = null, extra = {}) => h.api().post(`/api/clips/${id}/score`).set(as(user)).send({ confirmed: true, ...extra }),
+    view: async (id, user = null) => (await h.api().get(`/api/clips/${id}`).set(as(user)).expect(200)).body,
+    async feed(spec, user = null, extra = {}) {
+      const id = await h.uploadInParts(spec, user);
+      await h.score(id, user, extra).expect(202);
+      await h.services().pipeline.idle();
+      return h.view(id, user);
+    },
+
+    // ---- the old flow ------------------------------------------------------------
     async upload(spec) {
       const bytes = Buffer.isBuffer(spec) ? spec : Buffer.from(JSON.stringify(spec));
       const created = await h.api().post('/api/uploads').send({ contentType: 'video/mp4', size: bytes.length }).expect(201);
@@ -152,4 +208,4 @@ const newWallet = () => Keypair.generate();
 let counter = 0;
 const unique = (spec = {}) => ({ n: counter++, ...spec });
 
-export { createHarness, newWallet, unique };
+export { createHarness, newWallet, unique, readSpec };

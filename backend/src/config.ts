@@ -35,6 +35,27 @@ const config = {
   localObjectsDir: path.join(import.meta.dirname, '../data/objects'),
   tmpDir: path.join(import.meta.dirname, '../tmp'),
 
+  // Uploads in pieces. S3 and R2 need at least 5 MiB for every piece but the last.
+  uploads: {
+    partBytes: 8 * 1024 * 1024,
+    linkSeconds: 60 * 60,
+  },
+
+  // fake: made-up readings chosen by the file's hash, so the whole flow runs
+  // locally with no AI keys and no cost. Refused in production.
+  analyzer: {
+    kind: str('ANALYZER', 'live'), // live | fake
+    fakeDelayMs: int('FAKE_ANALYZER_DELAY_MS', 1500),
+  },
+
+  // Accounts. Google and Apple are offered only when both of their values are
+  // set. The secret signs session cookies and is required in production.
+  auth: {
+    secret: str('BETTER_AUTH_SECRET'),
+    google: { clientId: str('GOOGLE_CLIENT_ID'), clientSecret: str('GOOGLE_CLIENT_SECRET') },
+    apple: { clientId: str('APPLE_CLIENT_ID'), clientSecret: str('APPLE_CLIENT_SECRET') },
+  },
+
   geminiApiKey: str('GEMINI_API_KEY'),
   // Measured 16 Dec 2026: gemini-3.8-flash returned 503 or timed out on most video
   // requests, while the flash-lite models answered in about 5 seconds.
@@ -69,6 +90,8 @@ const config = {
     maxClipSeconds: int('MAX_CLIP_SECONDS', 60),
     clipsPerWalletPerDay: int('CLIPS_PER_WALLET_PER_DAY', 5),
     clipsPerIpPerDay: int('CLIPS_PER_IP_PER_DAY', 10),
+    clipsBeforeSignIn: int('CLIPS_BEFORE_SIGN_IN', 1),
+    clipsPerIpBeforeSignIn: int('CLIPS_PER_IP_BEFORE_SIGN_IN', 2),
     clipsPerDayTotal: int('CLIPS_PER_DAY_TOTAL', 150), // caps AI spend
     retentionDays: int('CLIP_RETENTION_DAYS', 30),
   },
@@ -76,6 +99,13 @@ const config = {
 
 if (!['inline', 'separate'].includes(config.scoringWorker)) {
   throw new Error(`SCORING_WORKER must be inline or separate, got "${config.scoringWorker}"`);
+}
+
+if (!['live', 'fake'].includes(config.analyzer.kind)) {
+  throw new Error(`ANALYZER must be live or fake, got "${config.analyzer.kind}"`);
+}
+if (config.analyzer.kind === 'fake' && config.env === 'production') {
+  throw new Error('ANALYZER=fake makes up scores, so it is refused when NODE_ENV=production.');
 }
 
 if (!['devnet', 'localnet'].includes(config.solana.cluster)) {

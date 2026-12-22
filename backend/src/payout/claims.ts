@@ -3,6 +3,7 @@ import nacl from 'tweetnacl';
 import { PublicKey } from '@solana/web3.js';
 import { ApiError } from '../lib/errors.ts';
 import { lock } from '../db/index.ts';
+import { redact } from '../auth/redact.ts';
 import { isPayable } from '../clips/view.ts';
 import { LAMPORTS_PER_SOL } from './formula.ts';
 
@@ -14,6 +15,11 @@ const POLL_MS = 1500;
 // A claim this old with no signature was abandoned before anything was sent.
 const UNSIGNED_STALE_MS = 2 * 60 * 1000;
 
+// May this clip be paid to its account? Where it goes is chosen at claim time,
+// so unlike the older flow no wallet is needed on the clip itself.
+const isClaimable = (clip) => clip.status === 'scored' && !clip.demo && !clip.deleted_at
+  && Boolean(clip.sha256) && Number(clip.payout_lamports) > 0;
+
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 const errors = {
@@ -23,15 +29,23 @@ const errors = {
   badSignature: () => new ApiError(401, 'bad_signature', 'The signature does not match this claim.'),
   challengeExpired: () => new ApiError(410, 'challenge_expired', 'This claim request has expired or was already used. Please start again.'),
   alreadyClaimed: () => new ApiError(409, 'already_claimed', 'The bounty for this clip has already been claimed.'),
+  walletNotVerified: () => new ApiError(403, 'wallet_not_verified', 'Add this wallet to your account first.'),
+  handoffUsed: () => new ApiError(410, 'handoff_used', 'This link has already been used.'),
   dailyCap: () => new ApiError(429, 'daily_cap_reached', 'The daily payout limit has been reached. Please try again tomorrow.'),
   unavailable: () => new ApiError(503, 'payout_unavailable', 'Payouts are not available right now. Nothing was sent. Please try again later.'),
 };
 
-// How a clip is paid at most once:
+// Who may ask for a payment:
 //
-//   1. reserve  In one locked transaction: use up the challenge, check the daily
-//               cap, and insert the claim. Unique indexes on clip_id and
-//               clip_hash back this up.
+//   challenge  A signature from the wallet named on the clip (routes/claims.ts).
+//   account    The clip's owner, to a wallet verified on their account.
+//   handoff    Whoever holds the owner's one-time link, to the wallet that signs.
+//
+// How a clip is paid at most once, whoever asks:
+//
+//   1. reserve  In one locked transaction: check the asker (and use up the
+//               challenge or link), check the daily cap, and insert the claim.
+//               Unique indexes on clip_id and clip_hash back this up.
 //   2. prepare  Sign a transfer without sending it.
 //   3. save     Store the signature, but only if the row still holds no
 //               signature (compare-and-set). Of any number of requests or
@@ -47,7 +61,7 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
   async function loadPayableClip(clipId, walletAddress) {
     const { rows } = await db.query('SELECT * FROM clips WHERE id = $1', [clipId]);
     const clip = rows[0];
-    if (!clip) throw errors.notFound();
+    if (!clip || clip.deleted_at) throw errors.notFound();
     if (!isPayable(clip)) throw errors.notEligible(clip.payout_reason);
     if (clip.wallet_address !== walletAddress) throw errors.walletMismatch();
     return clip;
@@ -60,6 +74,30 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
 
   function assertClaimable(clip, claim) {
     if (claim && (claim.status === 'confirmed' || claim.clip_id !== clip.id)) throw errors.alreadyClaimed();
+  }
+
+  // Another account's clip is reported like one that does not exist.
+  async function loadOwnClip(conn, clipId, userId, { forUpdate = false } = {}) {
+    const { rows } = await conn.query(
+      `SELECT * FROM clips WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL${forUpdate ? ' FOR UPDATE' : ''}`,
+      [clipId, userId],
+    );
+    if (!rows[0]) throw errors.notFound();
+    return rows[0];
+  }
+
+  // Throws unless the owner could claim this clip now.
+  async function checkClaimable(clipId, userId) {
+    const clip = await loadOwnClip(db, clipId, userId);
+    if (!isClaimable(clip)) throw errors.notEligible(clip.payout_reason);
+    assertClaimable(clip, await findClaim(clip));
+    if (!driver.address()) throw errors.unavailable();
+    return clip;
+  }
+
+  async function assertVerified(conn, userId, walletAddress) {
+    const { rows } = await conn.query('SELECT 1 FROM wallets WHERE user_id = $1 AND address = $2', [userId, walletAddress]);
+    if (!rows.length) throw errors.walletNotVerified();
   }
 
   async function createChallenge({ clipId, walletAddress }) {
@@ -107,21 +145,57 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
     assertClaimable(clip, existing);
     await verifyChallenge({ clipId, walletAddress, nonce, signature });
 
+    return send(clip, existing, walletAddress, async (tx, now) => {
+      const used = await tx.query(
+        'UPDATE claim_challenges SET used_at = $2 WHERE nonce = $1 AND used_at IS NULL AND expires_at > $2 RETURNING nonce',
+        [nonce, now],
+      );
+      if (!used.rows.length) throw errors.challengeExpired();
+    });
+  }
+
+  async function claimForAccount({ clipId, userId, walletAddress }) {
+    const clip = await loadOwnClip(db, clipId, userId);
+    await assertVerified(db, userId, walletAddress);
+    if (!isClaimable(clip)) throw errors.notEligible(clip.payout_reason);
+    const existing = await findClaim(clip);
+    assertClaimable(clip, existing);
+    if (!driver.address()) throw errors.unavailable();
+    // Checked again under the locks: the clip may have been deleted, or the
+    // wallet removed, since.
+    return send(clip, existing, walletAddress, async (tx) => {
+      await loadOwnClip(tx, clipId, userId, { forUpdate: true });
+      await assertVerified(tx, userId, walletAddress);
+    });
+  }
+
+  // The caller has checked the wallet's signature. The link is used up in the
+  // reserving transaction, so it works once.
+  async function claimForHandoff({ clipId, userId, walletAddress, codeHash }) {
+    const clip = await checkClaimable(clipId, userId);
+    return send(clip, await findClaim(clip), walletAddress, async (tx, now) => {
+      const used = await tx.query(
+        `UPDATE handoffs SET used_at = $2, wallet_address = $3
+         WHERE code_hash = $1 AND used_at IS NULL AND expires_at > $2 RETURNING code_hash`,
+        [codeHash, now, walletAddress],
+      );
+      if (!used.rows.length) throw errors.handoffUsed();
+      await loadOwnClip(tx, clipId, userId, { forUpdate: true });
+    });
+  }
+
+  async function send(clip, existing, recipient, authorise) {
     // Find out what happened to an earlier attempt before anything else.
     if (existing?.status === 'pending' && existing.signature) await settle(existing);
 
-    const { claim: reserved, send } = await reserve(clip, nonce);
-    return send ? pay(clip, reserved) : reserved;
+    const { claim: reserved, send: mayPay } = await reserve(clip, recipient, authorise);
+    return mayPay ? pay(clip, reserved) : reserved;
   }
 
-  const reserve = (clip, nonce) => db.transaction(async (tx) => {
+  const reserve = (clip, recipient, authorise) => db.transaction(async (tx) => {
     await lock(tx, 'claims');
     const now = clock();
-    const used = await tx.query(
-      'UPDATE claim_challenges SET used_at = $2 WHERE nonce = $1 AND used_at IS NULL AND expires_at > $2 RETURNING nonce',
-      [nonce, now],
-    );
-    if (!used.rows.length) throw errors.challengeExpired();
+    await authorise(tx, now);
 
     const current = await findClaim(clip, tx);
     if (current && current.clip_id !== clip.id) throw errors.alreadyClaimed();
@@ -130,7 +204,8 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
       return { claim: current, send: false };
     }
     // Reserved but never signed. compare-and-set in pay() decides who continues.
-    if (current?.status === 'pending') return { claim: current, send: true };
+    // A request naming another wallet waits until this one is given up.
+    if (current?.status === 'pending') return { claim: current, send: current.wallet_address === recipient };
 
     const { rows: [{ total }] } = await tx.query(
       `SELECT COALESCE(SUM(lamports), 0)::bigint AS total FROM claims
@@ -143,13 +218,13 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
     const { rows } = current
       ? await tx.query(
         `UPDATE claims SET status = 'pending', signature = NULL, last_valid_block_height = NULL, error = NULL,
-           lamports = $2, payout_mode = $3, created_at = $4 WHERE id = $1 RETURNING *`,
-        [current.id, clip.payout_lamports, driver.mode, now],
+           lamports = $2, payout_mode = $3, created_at = $4, wallet_address = $5 WHERE id = $1 RETURNING *`,
+        [current.id, clip.payout_lamports, driver.mode, now, recipient],
       )
       : await tx.query(
         `INSERT INTO claims (id, clip_id, clip_hash, wallet_address, lamports, payout_mode, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-        [randomUUID(), clip.id, clip.sha256, clip.wallet_address, clip.payout_lamports, driver.mode, now],
+        [randomUUID(), clip.id, clip.sha256, recipient, clip.payout_lamports, driver.mode, now],
       );
     return { claim: rows[0], send: true };
   });
@@ -161,10 +236,12 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
         clipHashHex: clip.sha256, recipient: claimRow.wallet_address, scoreX10: clip.score_x10, lamports: claimRow.lamports,
       });
     } catch (err) {
-      logger.error(`[claims] could not prepare the payout for clip ${clip.id}:`, err.message);
+      // RPC errors can name the accounts involved.
+      logger.error(`[claims] could not prepare the payout for clip ${clip.id}:`, redact(err.message));
       await db.query(
-        `UPDATE claims SET status = 'failed', error = $2 WHERE id = $1 AND status = 'pending' AND signature IS NULL`,
-        [claimRow.id, err.message],
+        `UPDATE claims SET status = 'failed', error = $2
+         WHERE id = $1 AND status = 'pending' AND signature IS NULL AND wallet_address = $3`,
+        [claimRow.id, err.message, claimRow.wallet_address],
       );
       // The on-chain program can refuse for a reason the user should hear.
       const specific = { already_claimed: errors.alreadyClaimed, daily_cap_reached: errors.dailyCap, not_eligible: () => errors.notEligible(err.message) };
@@ -173,8 +250,8 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
 
     const { rows } = await db.query(
       `UPDATE claims SET signature = $2, last_valid_block_height = $3
-       WHERE id = $1 AND status = 'pending' AND signature IS NULL RETURNING *`,
-      [claimRow.id, prepared.signature, prepared.lastValidBlockHeight],
+       WHERE id = $1 AND status = 'pending' AND signature IS NULL AND wallet_address = $4 RETURNING *`,
+      [claimRow.id, prepared.signature, prepared.lastValidBlockHeight, claimRow.wallet_address],
     );
     if (!rows.length) return reload(claimRow.id); // Another request is paying. Drop our unsent transfer.
 
@@ -183,7 +260,7 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
     // decides.
     Promise.resolve()
       .then(() => driver.submit(prepared))
-      .catch((err) => logger.error(`[claims] sending ${prepared.signature} reported:`, err.message));
+      .catch((err) => logger.error(`[claims] sending ${prepared.signature} reported:`, redact(err.message)));
     return follow(rows[0]);
   }
 
@@ -209,7 +286,7 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
         signature: claimRow.signature, lastValidBlockHeight: claimRow.last_valid_block_height,
       });
     } catch (err) {
-      logger.error(`[claims] could not check ${claimRow.signature}:`, err.message);
+      logger.error(`[claims] could not check ${claimRow.signature}:`, redact(err.message));
       return claimRow;
     }
     if (state === 'confirmed') {
@@ -242,7 +319,7 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
     return rows.length;
   }
 
-  return { createChallenge, claim, settlePending };
+  return { createChallenge, claim, claimForAccount, claimForHandoff, checkClaimable, settlePending };
 }
 
-export { createClaims };
+export { createClaims, isClaimable };

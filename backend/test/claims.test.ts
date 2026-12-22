@@ -24,7 +24,8 @@ test('pays once, to the right wallet, and reports it', async (t) => {
   assert.deepEqual(h.driver.landed, [{
     signature: 'sig-1', clipHashHex: clip.sha256, recipient: wallet.publicKey.toBase58(), scoreX10: 90, lamports: 81_000_000,
   }]);
-  assert.deepEqual((await h.getClip(clip.id)).claim, body.claim);
+  // Anyone with the id can read the clip, so the wallet is left out for them.
+  assert.deepEqual((await h.getClip(clip.id)).claim, { ...body.claim, walletAddress: null });
   assert.deepEqual((await h.api().get('/api/stats')).body, { clipsScored: 1, payoutsConfirmed: 1, solPaid: 0.081, wallets: 1 });
 });
 

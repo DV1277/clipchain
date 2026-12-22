@@ -27,10 +27,19 @@ function age(date) {
   return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} days`;
 }
 
+// The video is only the part that was scored. Where it was cut from is said for
+// the record.
+function kept(clip) {
+  if (clip.trim_start === null || clip.trim_end === null) return 'the whole upload';
+  const range = `${clip.trim_start.toFixed(1)} s to ${clip.trim_end.toFixed(1)} s of the upload`;
+  return clip.trim_applied ? `${range}. The rest has been deleted.` : range;
+}
+
 function printSummary(clip) {
-  print(`${clip.id}  ${clip.title}`);
-  print(`  wallet  ${clip.wallet_address}`);
+  print(`${clip.id}  ${clip.title ?? '(no title)'}`);
+  print(`  wallet  ${clip.wallet_address ?? '(none yet)'}`);
   print(`  age     ${age(clip.created_at)}`);
+  print(`  video   ${kept(clip)}`);
   for (const m of clip.receipt?.models || []) {
     print(`  ${m.provider}: ${m.eventType} | ${m.frequencyClass} | ${Math.round(m.confidence * 100)}% sure | ${m.authenticity}`);
     print(`    ${m.description}`);

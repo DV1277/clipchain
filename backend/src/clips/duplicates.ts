@@ -54,8 +54,24 @@ async function findNear(db, clipId, hashes, { similarity, threshold }) {
   return best;
 }
 
+// One video, one score: two parts of a long video are not two clips. A clip
+// holds its video under two names (clips/source.ts): the file that arrived, and
+// the video the browser says it was cut from. Both are compared with both, so a
+// made-up name cannot get one uploaded file scored twice. As well as the clips
+// above, one still being processed holds its video.
+async function findSameSource(db, clipId, keys) {
+  const { rows } = await db.query(
+    `SELECT id FROM clips
+     WHERE id <> $1 AND (upload_key = ANY($2::text[]) OR source_key = ANY($2::text[]))
+       AND (status = 'processing' AND NOT demo OR ${BLOCKING})
+     ORDER BY created_at LIMIT 1`,
+    [clipId, keys.filter(Boolean)],
+  );
+  return rows[0] ? { id: rows[0].id, kind: 'source', similarity: 1 } : null;
+}
+
 async function findDuplicate(db, { clipId, sha256, hashes }, matcher) {
   return (await findExact(db, clipId, sha256)) || findNear(db, clipId, hashes, matcher);
 }
 
-export { findDuplicate, findExact };
+export { findDuplicate, findExact, findSameSource };

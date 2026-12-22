@@ -1,10 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { lock } from '../db/index.ts';
+import { text } from '../lib/validate.ts';
 import { payoutFor } from './bounty.ts';
-import { findDuplicate, findExact } from './duplicates.ts';
+import { findDuplicate, findExact, findSameSource } from './duplicates.ts';
+import { fileSourceKey } from './source.ts';
+import { CLASSES } from '../scoring/baselines.ts';
 import { STAGE_NAMES } from './view.ts';
+import * as defaultVideo from './video.ts';
+import { stillKeyFor } from './retention.ts';
 
 const CONCURRENCY = 2;
 const LEASE_MS = 90 * 1000; // a dead worker's job is free again after this long
@@ -12,6 +17,7 @@ const HEARTBEAT_MS = 30 * 1000;
 const RETRY_AFTER_MS = 60 * 1000;
 const POLL_MS = 2000;
 const MAX_ATTEMPTS = 3;
+const VIDEO_TYPES = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm' };
 const ANALYSIS_TIMEOUT_MS = 15 * 60 * 1000; // converting waits its turn, so this covers two conversions and both models
 const STALE_TMP_MS = 60 * 60 * 1000;
 const TRY_AGAIN = 'Something went wrong on our side while processing this clip. Nothing was paid. Please upload it again.';
@@ -34,6 +40,34 @@ function toRejection(err) {
   return new Rejection('error', TRY_AGAIN);
 }
 
+// The part of the uploaded file to score, from the owner's trim points. `whole`
+// means nothing needs cutting, so the file is scored byte for byte.
+function keptPart({ trim_start, trim_end }, durationSeconds) {
+  const start = trim_start ?? 0;
+  const end = Math.min(trim_end ?? durationSeconds, durationSeconds);
+  if (trim_start === null && trim_end === null) return { start: 0, end: durationSeconds, whole: true };
+  return { start, end, whole: start <= 0.05 && end >= durationSeconds - 0.05 };
+}
+
+// The name both models' answers stand behind, or null when they do not agree on
+// how rare the clip is. It comes from the model the score leans towards: the one
+// that chose the lower class, then the surer one.
+function modelTitle(receipt) {
+  if (!['exact', 'adjacent'].includes(receipt?.agreement)) return null;
+  const rank = (m) => CLASSES.findIndex((c) => c.id === m.frequencyClass);
+  const [model] = [...(receipt.models || [])].sort((a, b) => rank(a) - rank(b) || b.confidence - a.confidence);
+  // Model text is untrusted: the same cleaning as a typed title.
+  const name = typeof model?.eventType === 'string' ? model.eventType.slice(0, 120) : '';
+  return text(name, 'title', { max: 120 });
+}
+
+// Where the cut file of an upload goes. The name follows from the original's, so
+// a retried job writes the same object again.
+function trimmedKeyFor(originalKey, extension) {
+  const hex = createHash('sha256').update(`trimmed:${originalKey}`).digest('hex');
+  return `clips/${[hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20, 32)].join('-')}${extension}`;
+}
+
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 function withTimeout(promise, ms, message) {
@@ -46,7 +80,8 @@ function withTimeout(promise, ms, message) {
 
 // `work: false` gives a pipeline that only adds jobs, for an API that leaves
 // scoring to a separate worker process.
-function createPipeline({ db, storage, analyzer, config, clock, logger, work = true, pollMs = POLL_MS }) {
+// `video` cuts and takes stills (clips/video.ts). Tests stand in for it.
+function createPipeline({ db, storage, analyzer, config, clock, logger, video = defaultVideo, work = true, pollMs = POLL_MS }) {
   const { limits, bounty } = config;
   const matcher = () => ({ similarity: analyzer.similarity, threshold: analyzer.NEAR_DUPLICATE_THRESHOLD });
 
@@ -189,7 +224,9 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, work = t
     if (!clip) return;
 
     const stages = createStageWriter(id);
-    const filePath = path.join(config.tmpDir, `clip-${randomUUID()}${path.extname(clip.storage_key)}`);
+    // Every temp file of this run starts with the same name, so all of them go.
+    const tmpName = `clip-${randomUUID()}`;
+    const filePath = path.join(config.tmpDir, `${tmpName}${path.extname(clip.storage_key)}`);
     try {
       if (clip.attempts > MAX_ATTEMPTS) throw new Error('gave up after repeated crashes');
       await fs.promises.mkdir(config.tmpDir, { recursive: true });
@@ -200,18 +237,27 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, work = t
       await stages.finish(rejection.status !== 'duplicate');
       await reject(clip, rejection);
     } finally {
-      await fs.promises.rm(filePath, { force: true });
+      const names = await fs.promises.readdir(config.tmpDir).catch(() => []);
+      await Promise.all(names.filter((name) => name.startsWith(tmpName))
+        .map((name) => fs.promises.rm(path.join(config.tmpDir, name), { force: true })));
     }
   }
 
-  async function processFile(clip, filePath, stages) {
+  async function processFile(clip, downloadPath, stages) {
     await stages.set('storage', 'running');
+    // A run that stopped right after the cut file took over left the original.
+    if (clip.trim_applied && clip.spare_key) await deleteSpare(clip.id, clip.spare_key);
     try {
-      await storage.downloadTo(clip.storage_key, filePath, limits.maxClipBytes);
+      await storage.downloadTo(clip.storage_key, downloadPath, limits.maxClipBytes);
     } catch (err) {
       if (err.code === 'too_large') throw new Rejection('unscorable', 'This file is larger than the upload limit.');
       throw err;
     }
+    // Refused here if another clip was cut from the same video, before any AI.
+    if (!clip.upload_key) await holdSource(clip, downloadPath);
+    // From here on, only the part the owner kept is looked at, and stored.
+    const { filePath, durationSeconds } = await cut(clip, downloadPath);
+    await saveStill(clip, filePath, durationSeconds);
     await stages.set('storage', 'done');
 
     await stages.set('fingerprint', 'running');
@@ -244,12 +290,97 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, work = t
     await saveResult(clip, { clipId: clip.id, sha256, hashes: hashes.value }, analysis.value);
   }
 
-  async function checkFile(clip, filePath) {
-    const info = await analyzer.probe(filePath);
-    // Containers can round a 60 second clip up by a frame or two.
-    if (!(info.durationSeconds <= limits.maxClipSeconds + 0.5)) {
+  // Containers can round a 60 second clip up by a frame or two.
+  function checkLength(durationSeconds) {
+    if (!(durationSeconds <= limits.maxClipSeconds + 0.5)) {
       throw new Rejection('unscorable', `Clips must be ${limits.maxClipSeconds} seconds or shorter.`);
     }
+  }
+
+  // Records which video this clip is, unless another clip already holds it. The
+  // lock makes sure two workers cannot both find it free.
+  async function holdSource(clip, filePath) {
+    const uploadKey = await fileSourceKey(filePath);
+    const sourceKey = clip.declared_source_key ?? uploadKey;
+    const sha256 = await analyzer.sha256File(filePath);
+    await db.transaction(async (tx) => {
+      await lock(tx, 'results');
+      // Demo clips are never paid, so they are not checked.
+      if (!clip.demo) {
+        // The very same file is reported as that, the more precise answer.
+        const duplicate = await findExact(tx, clip.id, sha256)
+          ?? await findSameSource(tx, clip.id, [uploadKey, sourceKey]);
+        if (duplicate) throw duplicateRejection(duplicate);
+      }
+      await tx.query('UPDATE clips SET upload_key = $2, source_key = $3 WHERE id = $1', [clip.id, uploadKey, sourceKey]);
+    });
+  }
+
+  // Cuts the file to the owner's trim points. The length limit applies to the
+  // part that is kept, so a longer upload with a short pick is fine.
+  async function cut(clip, filePath) {
+    const info = await analyzer.probe(filePath);
+    // An earlier run already cut it: the stored file is the part.
+    if (clip.trim_applied) return { filePath, durationSeconds: info.durationSeconds };
+    const { start, end, whole } = keptPart(clip, info.durationSeconds);
+    if (!(end - start >= 0.1)) throw new Rejection('unscorable', 'The part you picked is past the end of the video.');
+    checkLength(end - start);
+    // What was really scored: no trim at all when that is the whole file.
+    await db.query('UPDATE clips SET trim_start = $2, trim_end = $3 WHERE id = $1',
+      [clip.id, whole ? null : start, whole ? null : end]);
+    if (whole) return { filePath, durationSeconds: info.durationSeconds };
+    const outputBase = path.join(config.tmpDir, `${path.basename(filePath, path.extname(filePath))}-cut`);
+    const output = await video.trim(filePath, { start, end }, info, outputBase);
+    await keepOnly(clip, output);
+    return { filePath: output, durationSeconds: end - start };
+  }
+
+  // Puts the cut file in the original's place and deletes the original. Each
+  // step is recorded first, so a crash at any point leaves nothing untracked.
+  async function keepOnly(clip, filePath) {
+    const extension = path.extname(filePath);
+    const key = trimmedKeyFor(clip.storage_key, extension);
+    const { size } = await fs.promises.stat(filePath);
+    const { rows } = await db.query(
+      'UPDATE clips SET spare_key = $2 WHERE id = $1 AND NOT trim_applied RETURNING id', [clip.id, key]);
+    if (!rows.length) return; // another worker has done it
+    await storage.put(key, filePath, VIDEO_TYPES[extension]);
+    const { rows: swapped } = await db.query(
+      `UPDATE clips SET storage_key = $2, spare_key = storage_key, size_bytes = $3, content_type = $4, trim_applied = true
+       WHERE id = $1 AND NOT trim_applied RETURNING spare_key`,
+      [clip.id, key, size, VIDEO_TYPES[extension]]);
+    if (swapped.length) await deleteSpare(clip.id, swapped[0].spare_key);
+  }
+
+  // The name stays on the clip: retention deletes it once more when no upload
+  // link can bring it back, which also covers a failure here.
+  async function deleteSpare(id, key) {
+    try {
+      await storage.delete(key);
+    } catch (err) {
+      logger.error(`[pipeline] could not delete a replaced file of ${id}:`, err.message);
+    }
+  }
+
+  // The still frame is for the owner's screens only. Scoring does not need it,
+  // so a clip is not lost if it cannot be made.
+  async function saveStill(clip, filePath, durationSeconds) {
+    const key = stillKeyFor(clip.id);
+    const output = `${filePath}.jpg`;
+    try {
+      await video.still(filePath, output, durationSeconds);
+      await storage.put(key, output, 'image/jpeg');
+      await db.query('UPDATE clips SET still_key = $2 WHERE id = $1', [clip.id, key]);
+    } catch (err) {
+      logger.error(`[pipeline] no still frame for ${clip.id}:`, err.message);
+    } finally {
+      await fs.promises.rm(output, { force: true });
+    }
+  }
+
+  async function checkFile(clip, filePath) {
+    const info = await analyzer.probe(filePath);
+    checkLength(info.durationSeconds);
     const sha256 = await analyzer.sha256File(filePath);
     await db.query('UPDATE clips SET duration_seconds = $2, sha256 = $3 WHERE id = $1', [clip.id, info.durationSeconds, sha256]);
     return sha256;
@@ -279,13 +410,18 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, work = t
         const duplicate = await findDuplicate(tx, print, matcher());
         if (duplicate) throw duplicateRejection(duplicate);
       }
+      // A title the owner typed stays. Otherwise the models' name for the event
+      // is used. The category is theirs too when the owner gave none.
       await tx.query(
         `UPDATE clips SET status = $2, score_x10 = $3, receipt = $4::jsonb, payout_lamports = $5,
-           payout_reason = $6, message = $7
+           payout_reason = $6, message = $7, title = COALESCE(title, $8::text),
+           title_source = CASE WHEN title IS NULL AND $8::text IS NOT NULL THEN 'model' ELSE title_source END,
+           category = COALESCE(category, $9::text)
          WHERE id = $1 AND status = 'processing'`,
         [clip.id, result.outcome, scored ? result.scoreX10 : null,
           result.receipt ? JSON.stringify(result.receipt) : null,
-          payout.lamports, payout.reason, scored ? null : messageFor(clip, result)],
+          payout.lamports, payout.reason, scored ? null : messageFor(clip, result),
+          modelTitle(result.receipt), result.receipt?.category ?? null],
       );
     });
   }
@@ -296,22 +432,28 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, work = t
     ? 'This clip has no score because the AI models could not settle it. Demo clips are not reviewed by a person.'
     : result.message);
 
-  const duplicateRejection = (duplicate) => new Rejection('duplicate', duplicate.kind === 'exact'
-    ? 'This exact file has already been submitted.'
-    : 'This clip looks the same as one that has already been submitted.', duplicate);
+  const DUPLICATE_MESSAGES = {
+    exact: 'This exact file has already been submitted.',
+    near: 'This clip looks the same as one that has already been submitted.',
+    source: 'Another clip from this video has already been submitted. Each video is scored once.',
+  };
+  const duplicateRejection = (duplicate) => new Rejection('duplicate', DUPLICATE_MESSAGES[duplicate.kind], duplicate);
 
   async function reject(clip, { status, message, duplicate }) {
-    await db.query(
+    const { rows: [files] } = await db.query(
       `UPDATE clips SET status = $2, message = $3, payout_lamports = 0, payout_reason = $4,
          duplicate_of = $5, duplicate_kind = $6, duplicate_similarity = $7
-       WHERE id = $1 AND status = 'processing'`,
+       WHERE id = $1 AND status = 'processing' RETURNING storage_key, spare_key`,
       [clip.id, status, message, 'Only scored clips can be paid.',
         duplicate?.id ?? null, duplicate?.kind ?? null, duplicate?.similarity ?? null],
     );
+    if (!files) return; // already finished elsewhere, and its files with it
     // The video has no further use. If this fails, the retention job gets it.
     try {
-      await storage.delete(clip.storage_key);
-      await db.query('UPDATE clips SET storage_deleted_at = $2 WHERE id = $1', [clip.id, clock()]);
+      await storage.delete(files.storage_key);
+      if (files.spare_key) await storage.delete(files.spare_key);
+      await storage.delete(stillKeyFor(clip.id));
+      await db.query('UPDATE clips SET storage_deleted_at = $2, still_key = NULL WHERE id = $1', [clip.id, clock()]);
     } catch (err) {
       logger.error(`[pipeline] could not delete the video of ${clip.id}:`, err.message);
     }
@@ -380,4 +522,4 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, work = t
   return { enqueue, kick, idle, resume, start, stop };
 }
 
-export { createPipeline };
+export { createPipeline, keptPart, modelTitle };

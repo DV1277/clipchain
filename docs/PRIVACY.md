@@ -2,7 +2,7 @@
 
 This describes what the code in this repo does, and what the AI providers' terms said on 16 December 2026. It is not legal advice.
 
-**In short:** your video is stored privately and deleted after 30 days. A small copy goes to two AI companies. Your score and receipt are kept, and anyone with the link can open them. Payouts are public on Solana forever.
+**In short:** your video is stored privately and deleted after 30 days. If you pick part of a longer video, only that part is kept. A small copy goes to two AI companies. Your score and receipt are kept, and anyone with the link can open them. Payouts are public on Solana forever.
 
 ## Before you upload
 
@@ -15,11 +15,17 @@ This describes what the code in this repo does, and what the AI providers' terms
 | Data | Kept for |
 |---|---|
 | The video | 30 days. Deleted at once if it is a duplicate or cannot be scored. An upload you never submit is deleted after about a day |
+| One still picture from the clip | As long as the video |
 | Title, category, optional location | No set limit |
 | Score, receipt, file hash and frame fingerprints | No set limit. The fingerprints are used to spot copies |
+| A hash of parts of the video you picked | No set limit. It is used to score each video only once, however it is cut |
+| When you ticked the consent box, and the times you picked | No set limit |
 | Wallet address, if you connect one | No set limit |
 | A hash of your IP address, used for daily limits | About 2 days, then removed from the clip |
+| The same hash, to count requests per hour | A few hours |
 | Feedback answers | No set limit |
+
+**If you pick part of a video.** Where your browser can, it cuts the video on your device and only the part you picked is sent. Where it cannot, the whole file is sent, our server cuts it, and the cut file replaces the original, which is deleted then. The copy can run a fraction of a second past the end you picked. If the cut fails, the original is deleted at once, like any clip that cannot be scored.
 
 Expired data is cleaned up every 6 hours, so deletion can happen a few hours late. 30 days is the default (`CLIP_RETENTION_DAYS`). Our hosting providers may keep their own logs and backups.
 
