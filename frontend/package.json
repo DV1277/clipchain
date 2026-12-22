@@ -9,6 +9,7 @@
     "mock-api": "node dev/mock-api.mjs"
   },
   "dependencies": {
+    "@base-ui/react": "^1.10.0",
     "@solana/wallet-adapter-base": "^0.9.28",
     "@solana/wallet-adapter-phantom": "^0.9.30",
     "@solana/wallet-adapter-react": "^0.15.40",
@@ -19,13 +20,16 @@
     "mediabunny": "^1.66.8",
     "next": "^16.5.2",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
+    "three": "^0.185.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^20",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.185.4",
     "postcss": "^8",
     "tailwindcss": "^4.3.5",
     "typescript": "^5"
