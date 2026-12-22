@@ -1,4 +1,4 @@
-// Creates or updates the on-chain config from backend/src/config.js, then tops
+// Creates or updates the on-chain config from backend/src/config.ts, then tops
 // up the vault and the oracle. Safe to run again: it only changes what differs.
 //
 //   node onchain/scripts/setup-devnet.js [--url URL] [--vault-sol 1]

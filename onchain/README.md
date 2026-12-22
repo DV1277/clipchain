@@ -8,7 +8,7 @@ Program id: [`Bz9o6jYs6rkBYTSRDZdCX8znMF9ghjqXbY7mNXhDKxZR`](https://explorer.so
 
 ## How it works
 
-The backend holds an "oracle" key. For each payout it sends the clip's SHA-256 hash, its score in tenths (0 to 100) and the recipient. It never sends an amount. The program works that out from its own settings, with the same integer formula as `backend/src/payout/formula.js`:
+The backend holds an "oracle" key. For each payout it sends the clip's SHA-256 hash, its score in tenths (0 to 100) and the recipient. It never sends an amount. The program works that out from its own settings, with the same integer formula as `shared/bounty.ts`:
 
 ```
 lamports = min(floor(score_x10^2 * coefficient_lamports / 100), max_payout_lamports)

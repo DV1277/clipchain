@@ -48,7 +48,7 @@ fn hash(n: u8) -> [u8; 32] {
     [n; 32]
 }
 
-/// Matches the defaults in backend/src/config.js.
+/// Matches the defaults in backend/src/config.ts.
 fn params(oracle: Pubkey) -> BountyParams {
     BountyParams {
         oracle,
@@ -465,11 +465,12 @@ fn payout_too_small_for_an_empty_wallet_is_refused() {
     env.pay(hash(1), 90, funded).unwrap();
 }
 
-/// Runs the backend's real formula.js for every score from 0 to 100.
+/// Runs the real formula in shared/bounty.ts, which the backend pays with,
+/// for every score from 0 to 100. Needs Node 22.18 or newer.
 fn formula_js(p: &BountyParams) -> Vec<u64> {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../backend/src/payout/formula.js"
+        "/../../../shared/bounty.ts"
     );
     let script = format!(
         "const {{ bountyLamports }} = require({path:?});\

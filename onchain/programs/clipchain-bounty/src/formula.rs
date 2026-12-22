@@ -1,7 +1,7 @@
 /// The highest score the models can give: 10.0, stored as tenths.
 pub const MAX_SCORE_X10: u8 = 100;
 
-/// Same integer formula as `bountyLamports` in backend/src/payout/formula.js:
+/// Same integer formula as `bountyLamports` in shared/bounty.ts:
 ///
 ///   min(floor(score_x10^2 * coefficient_lamports / 100), max_payout_lamports)
 ///

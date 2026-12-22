@@ -7,7 +7,7 @@
 // sends can be trusted. When anything here fails or is not supported, the
 // original is uploaded and the server converts it the slow way.
 //
-// Keep the numbers in step with backend/src/scoring/proxy.js.
+// Keep the numbers in step with backend/src/scoring/proxy.ts.
 
 const MIN_SIDE = 360
 const MAX_RATIO = 2.35
