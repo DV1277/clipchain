@@ -183,7 +183,7 @@ export const postFeedback = (body: Feedback) => request<{ ok: true }>('/feedback
 // fetch() cannot report upload progress, so this one call uses XMLHttpRequest.
 export function putFile(
   target: UploadTarget['upload'],
-  file: File,
+  file: Blob,
   onProgress: (fraction: number) => void,
   signal: AbortSignal
 ): Promise<void> {
