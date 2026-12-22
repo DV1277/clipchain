@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { Connection, Keypair, PublicKey } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { createTreasuryDriver } from './treasury.ts';
@@ -43,8 +44,39 @@ function refuseMainnet(driver, connection) {
   };
 }
 
+// PAYOUT_MODE=fake, for a developer's machine: claims complete with no key, no
+// network and no money. It says "sent" and nothing is, so getPayoutDriver
+// refuses it in production.
+function createFakeDriver({ confirmAfterMs = 3000 } = {}) {
+  // Signature to the time it was submitted, or null when only prepared.
+  const sent = new Map<string, number | null>();
+  return {
+    mode: 'fake',
+    address: () => 'FakePayoutNothingIsSent',
+    balanceLamports: async () => 1_000_000_000,
+    async prepare(_payment) {
+      const signature = bs58.encode(randomBytes(64));
+      sent.set(signature, null);
+      return { signature, rawTransaction: null, lastValidBlockHeight: 0 };
+    },
+    async submit({ signature }) {
+      sent.set(signature, Date.now());
+    },
+    // A signature from before a restart is unknown, so that claim can be retried.
+    async status({ signature }) {
+      if (!sent.has(signature)) return 'expired';
+      const at = sent.get(signature);
+      return at !== null && Date.now() - at >= confirmAfterMs ? 'confirmed' : 'pending';
+    },
+  };
+}
+
 function getPayoutDriver(config, deps: { connection?: Connection } = {}) {
   const { payoutMode: mode, rpcUrl, treasurySecret, oracleSecret, programId } = config.solana;
+  if (mode === 'fake') {
+    if (config.env === 'production') throw new Error('PAYOUT_MODE=fake sends nothing, so it is refused when NODE_ENV=production.');
+    return createFakeDriver();
+  }
   if (!['treasury', 'program'].includes(mode)) throw new Error(`PAYOUT_MODE must be treasury or program, got "${mode}"`);
   const connection = deps.connection || new Connection(rpcUrl, 'confirmed');
 
@@ -61,4 +93,4 @@ function getPayoutDriver(config, deps: { connection?: Connection } = {}) {
   return refuseMainnet(createTreasuryDriver({ connection, treasury }), connection);
 }
 
-export { getPayoutDriver, parseKeypair };
+export { getPayoutDriver, createFakeDriver, parseKeypair };

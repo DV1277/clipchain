@@ -56,11 +56,14 @@ function createS3Storage({ endpoint, region, bucket, accessKeyId, secretAccessKe
 
     // Stores a file the server made itself: a still frame or a trimmed video.
     // It is streamed, so a large video is not held in memory.
-    async put(key, filePath, contentType) {
+    async put(key, filePath, contentType, { cacheControl }: { cacheControl?: string } = {}) {
       const { size } = await fs.promises.stat(filePath);
       const Body = fs.createReadStream(filePath);
       try {
-        await call(new PutObjectCommand({ Bucket: bucket, Key: key, Body, ContentLength: size, ContentType: contentType }));
+        await call(new PutObjectCommand({
+          Bucket: bucket, Key: key, Body, ContentLength: size, ContentType: contentType,
+          ...(cacheControl && { CacheControl: cacheControl }),
+        }));
       } finally {
         Body.destroy();
       }

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -10,15 +11,20 @@ import { openDatabase } from '../../src/db/index.ts';
 import { migrate } from '../../src/db/migrate.ts';
 import { createLocalStorage } from '../../src/storage/local.ts';
 import { createApp } from '../../src/app.ts';
+import { formatSiwsMessage } from '../../../shared/account.ts';
+
+const ORIGIN = 'http://localhost:3000';
 
 const testConfig = (root) => ({
   env: 'test',
-  frontendUrl: 'http://localhost:3000',
+  frontendUrl: ORIGIN,
   publicApiUrl: 'http://api.test',
   localObjectsDir: path.join(root, 'objects'),
   tmpDir: path.join(root, 'tmp'),
   uploads: { partBytes: 8 * 1024 * 1024, linkSeconds: 3600 },
   analyzer: { kind: 'live', fakeDelayMs: 0 },
+  // Fixed, so a session outlives h.restart().
+  auth: { secret: 'test-secret-that-is-long-enough-0123456789' },
   solana: { cluster: 'devnet', payoutMode: 'treasury', programId: null },
   bounty: { coefficientLamports: 1_000_000, minScoreX10: 60, maxPayoutLamports: 100_000_000, dailyCapLamports: 1_000_000_000 },
   limits: {
@@ -111,6 +117,22 @@ function fakeDriver() {
   return driver;
 }
 
+// Sends when awaited, and checks .expect(status), like a supertest request. For
+// helpers that have something to do before they can send.
+function later(send: () => Promise<any>) {
+  let expected = null;
+  let sent: Promise<any>;
+  const run = () => (sent ??= send().then((res) => {
+    if (expected !== null) assert.equal(res.status, expected, `expected ${expected}, got ${res.status} ${JSON.stringify(res.body)}`);
+    return res;
+  }));
+  const pending = {
+    expect(status: number) { expected = status; return pending; },
+    then: (done, failed) => run().then(done, failed),
+  };
+  return pending;
+}
+
 // `analyzer` and `video` replace the fakes, for tests with real video files.
 type Options = { rateLimits?: boolean; tweak?: (config: any) => void; work?: boolean; testUserHeader?: boolean; appOptions?: object; analyzer?: any; video?: any };
 
@@ -132,6 +154,7 @@ async function createHarness({ rateLimits = false, tweak = null, work = true, te
     ...appOptions,
   });
   const as = (user) => (user ? { 'X-Test-User': user } : {});
+  const accounts = new Map<string, Promise<{ userId: string; cookie: string }>>();
   // The path and query of a link the server gave out.
   const local = (url) => { const { pathname, search } = new URL(url); return pathname + search; };
   const h = {
@@ -167,33 +190,89 @@ async function createHarness({ rateLimits = false, tweak = null, work = true, te
       return h.view(id, user);
     },
 
-    // ---- the old flow ------------------------------------------------------------
+    // ---- shortcuts --------------------------------------------------------------
+    // These keep the names and results they had on the old website's flow.
+
+    // A finished upload that has not been submitted. It belongs to the temporary
+    // account the upload made, as any signed-out upload does.
     async upload(spec) {
       const bytes = Buffer.isBuffer(spec) ? spec : Buffer.from(JSON.stringify(spec));
       const created = await h.api().post('/api/uploads').send({ contentType: 'video/mp4', size: bytes.length }).expect(201);
-      await h.api().put(new URL(created.body.upload.url).pathname).set('Content-Type', 'video/mp4').send(bytes).expect(200);
+      for (const link of created.body.parts) {
+        const at = (link.partNumber - 1) * created.body.partSize;
+        await h.putPart(link, bytes.subarray(at, at + created.body.partSize)).expect(200);
+      }
+      const cookie = created.headers['set-cookie']?.map((c) => c.split(';')[0]).join('; ');
+      await h.complete(created.body.clipId).set(cookie ? { Cookie: cookie, Origin: ORIGIN } : {}).expect(200);
       return created.body.clipId;
     },
-    process: (id, wallet, extra = {}) => h.api().post(`/api/clips/${id}/process`).send({
-      title: 'Lightning', category: 'Weather', location: null, walletAddress: wallet ? wallet.publicKey.toBase58() : null, rightsConfirmed: true, ...extra,
+    // Sends an uploaded clip to be scored, with /score. First the row is given
+    // what clips from the old website carry: a title, a category and a payout
+    // wallet, or for `wallet` null the demo mark, which nothing sets any more.
+    // It is scored signed out, so no per-browser limit gets in a test's way.
+    process: (id, wallet, extra: { title?: string; category?: string; location?: string } = {}) => later(async () => {
+      const { title = 'Lightning', category = 'Weather', location = null } = extra;
+      await db.query(
+        `UPDATE clips SET title = $2, title_source = 'owner', category = $3, location = $4, wallet_address = $5, demo = $6,
+           user_id = CASE WHEN user_id IN (SELECT id FROM users WHERE is_temporary) THEN NULL ELSE user_id END
+         WHERE id::text = $1 AND status = 'awaiting_upload'`,
+        [id, title, category, location, wallet ? wallet.publicKey.toBase58() : null, !wallet],
+      );
+      const { rows: [row] } = await db.query('SELECT user_id FROM clips WHERE id::text = $1', [id]);
+      return h.score(id, row?.user_id ?? null);
     }),
     getClip: async (id) => (await h.api().get(`/api/clips/${id}`).expect(200)).body,
-    async submit(spec, wallet, extra) {
+    async submit(spec, wallet, extra = {}) {
       const id = await h.upload(spec);
       await h.process(id, wallet, extra).expect(202);
       await h.services().pipeline.idle();
       return h.getClip(id);
     },
 
-    challenge: (clipId, wallet) => h.api().post('/api/claims/challenge').send({ clipId, walletAddress: wallet.publicKey.toBase58() }),
+    // ---- claiming ---------------------------------------------------------------
     sign: (message, wallet) => bs58.encode(nacl.sign.detached(Buffer.from(message, 'utf8'), wallet.secretKey)),
-    sendClaim: (clipId, wallet, { nonce, message }, signer = wallet) => h.api().post('/api/claims').send({
-      clipId, walletAddress: wallet.publicKey.toBase58(), nonce, signature: h.sign(message, signer),
-    }),
-    async claim(clipId, wallet) {
-      const { body } = await h.challenge(clipId, wallet).expect(200);
-      return h.sendClaim(clipId, wallet, body);
+    // The account that signs in with `wallet`: its id and session cookie.
+    account(wallet): Promise<{ userId: string; cookie: string }> {
+      const address = wallet.publicKey.toBase58();
+      if (!accounts.has(address)) {
+        accounts.set(address, (async () => {
+          const post = (url) => h.api().post(url).set('Origin', ORIGIN);
+          const { body: input } = await post('/api/auth/siws/nonce').send({ purpose: 'sign-in' }).expect(200);
+          const message = formatSiwsMessage({ ...input, address });
+          const res = await post('/api/auth/sign-in/siws').send({ address, message, signature: h.sign(message, wallet) }).expect(200);
+          return { userId: res.body.userId, cookie: res.headers['set-cookie'].map((c) => c.split(';')[0]).join('; ') };
+        })());
+      }
+      return accounts.get(address);
     },
+    // The headers of that account, once `clipId` is on it if this wallet sent the
+    // clip in. A wallet's first sign-in moves such clips; later ones are moved
+    // here.
+    async claimant(clipId, wallet) {
+      const { userId, cookie } = await h.account(wallet);
+      await db.query(
+        `UPDATE clips SET user_id = $1 WHERE id::text = $2 AND wallet_address = $3 AND deleted_at IS NULL
+           AND (user_id IS NULL OR user_id IN (SELECT id FROM users WHERE is_temporary))`,
+        [userId, clipId, wallet.publicKey.toBase58()],
+      );
+      return { Cookie: cookie, Origin: ORIGIN, 'X-Test-User': userId };
+    },
+    // Claims the clip's bounty to `wallet`, as the wallet's account.
+    async claim(clipId, wallet) {
+      const headers = await h.claimant(clipId, wallet);
+      return h.api().post(`/api/clips/${clipId}/claim`).set(headers).send({ walletAddress: wallet.publicKey.toBase58() });
+    },
+    // The claim where a wallet signs a message: a one-time link, as used on a
+    // phone. `nonce` is the link's code. Only the newest link for a clip works.
+    challenge: (clipId, wallet) => later(async () => {
+      const made = await h.api().post('/api/handoffs').set(await h.claimant(clipId, wallet)).send({ clipId });
+      if (made.status !== 201) return made;
+      const shown = await h.api().get(`/api/handoffs/${made.body.code}`);
+      shown.body.nonce = made.body.code;
+      return shown;
+    }),
+    sendClaim: (_clipId, wallet, { nonce, message }, signer = wallet) => h.api().post(`/api/handoffs/${nonce}/claim`)
+      .send({ walletAddress: wallet.publicKey.toBase58(), message, signature: h.sign(message, signer) }),
     async close() {
       await h.services().pipeline.idle();
       await h.services().pipeline.stop();

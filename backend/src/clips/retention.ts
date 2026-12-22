@@ -1,9 +1,37 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000; // no upload link works for longer
+const TEMPORARY_DAYS = 7;
+const TEMPORARY_BATCH = 500;
 
 // A still frame is named after its clip, so it can be found even if the worker
 // stopped before recording it.
 const stillKeyFor = (clipId) => `stills/${clipId}.jpg`;
+
+// Deletes temporary accounts that are a week old and hold nothing: no clip was
+// submitted, or every one has been deleted. An upload that may still be sent in
+// counts as a clip. Sessions go with the account (ON DELETE CASCADE).
+async function removeTemporaryAccounts(db, now: Date, batch = TEMPORARY_BATCH): Promise<number> {
+  let removed = 0;
+  for (;;) {
+    const count = await db.transaction(async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT id FROM users u WHERE u.is_temporary AND u.created_at < $1 AND NOT EXISTS (
+           SELECT 1 FROM clips c WHERE c.user_id = u.id AND c.deleted_at IS NULL
+             AND (c.status <> 'awaiting_upload' OR c.storage_deleted_at IS NULL))
+         ORDER BY u.created_at LIMIT $2 FOR UPDATE SKIP LOCKED`,
+        [new Date(now.getTime() - TEMPORARY_DAYS * DAY_MS), batch],
+      );
+      if (!rows.length) return 0;
+      const ids = rows.map((row) => row.id);
+      // As when an account is deleted: the rows stay, without an owner.
+      await tx.query('UPDATE clips SET user_id = NULL WHERE user_id = ANY($1::text[])', [ids]);
+      await tx.query('DELETE FROM users WHERE id = ANY($1::text[]) AND is_temporary', [ids]);
+      return ids.length;
+    });
+    removed += count;
+    if (count < batch) return removed;
+  }
+}
 
 // Deletes stored videos and stills once delete_after has passed. Scores,
 // receipts and payouts stay. An upload that is never submitted expires after one
@@ -51,8 +79,14 @@ function createRetention({ db, storage, clock, logger }) {
       [new Date(now.getTime() - 2 * DAY_MS)]);
     await db.query('DELETE FROM claim_challenges WHERE expires_at < $1', [yesterday]);
     await db.query('DELETE FROM request_limits WHERE resets_at < $1', [now]);
+    // After the videos, so abandoned uploads are already marked as gone.
+    try {
+      await removeTemporaryAccounts(db, now);
+    } catch (err) {
+      logger.error('[retention] could not delete old temporary accounts:', err.message);
+    }
     return deleted;
   };
 }
 
-export { createRetention, stillKeyFor, DAY_MS };
+export { createRetention, removeTemporaryAccounts, stillKeyFor, DAY_MS };

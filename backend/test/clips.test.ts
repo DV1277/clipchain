@@ -155,14 +155,20 @@ test('a low score cannot be re-rolled by sending the file again', async (t) => {
 });
 
 test('hostile text is stored and returned as plain data', async (t) => {
-  const h = await withApp(t);
+  const h = await withApp(t, { testUserHeader: true });
+  const wallet = newWallet();
+  const clip = await h.submit(unique(), wallet);
+  const headers = await h.claimant(clip.id, wallet);
+  const rename = async (title) => (await h.api().patch(`/api/clips/${clip.id}`).set(headers).send({ title }).expect(200)).body.clip.title;
   const title = `"; rm -rf / #$(whoami)../../etc/passwd'); DROP TABLE clips;--<script>`;
-  const clip = await h.submit(unique(), newWallet(), { title, location: 'a\u0000b\n\u001b[31m', filename: '../../evil.mp4' });
-  assert.equal(clip.status, 'scored');
-  assert.equal(clip.title, title);
-  assert.equal(clip.location, 'a b [31m');
-  const { rows } = await h.db.query('SELECT storage_key FROM clips WHERE id = $1', [clip.id]);
+  assert.equal(await rename(title), title);
+  assert.equal(await rename('a\u0000b\n\u001b[31m'), 'a b [31m');
+  // The server names the file. Nothing the sender says reaches the name.
+  const id = await h.uploadInParts(unique());
+  await h.score(id, null, { filename: '../../evil.mp4', title: 'x', storageKey: '../../evil.mp4' }).expect(202);
+  const { rows } = await h.db.query('SELECT storage_key, title FROM clips WHERE id = $1', [id]);
   assert.match(rows[0].storage_key, /^clips\/[0-9a-f-]{36}\.mp4$/);
+  assert.equal(rows[0].title, null);
 });
 
 test('a URL in place of an id is rejected', async (t) => {
@@ -209,12 +215,8 @@ test('processing needs a finished upload and happens once', async (t) => {
   assert.equal(h.analyzer.calls, 1);
 });
 
-test('every field is validated', async (t) => {
+test('every field of an upload is validated', async (t) => {
   const h = await withApp(t);
-  const id = await h.upload(unique());
-  const bad = [{ title: '' }, { title: 'x'.repeat(121) }, { title: { $ne: 1 } }, { category: 'Magic' }, { location: 5 },
-    { rightsConfirmed: 'true' }, { rightsConfirmed: false }, { walletAddress: 'nope' }, { walletAddress: undefined }];
-  for (const extra of bad) await h.process(id, null, extra).expect(400);
   for (const upload of [{ contentType: 'text/html', size: 5 }, { contentType: 'video/mp4', size: '5' }, { contentType: 'video/mp4', size: -1 }, []]) {
     await h.api().post('/api/uploads').send(upload).expect(400);
   }
@@ -222,17 +224,45 @@ test('every field is validated', async (t) => {
   assert.equal(code(broken), 'invalid_request');
 });
 
+test('the old website\'s ways in are gone', async (t) => {
+  const h = await withApp(t, { testUserHeader: true });
+  const bytes = Buffer.from(JSON.stringify(unique()));
+  const { body } = await h.start(bytes.length).expect(201);
+  // No single link for the whole file, so nothing to swap a stored file with.
+  assert.deepEqual(Object.keys(body).sort(), ['clipId', 'partCount', 'partSize', 'parts']);
+  await h.api().put(`/api/uploads/local/${body.clipId}`).set('Content-Type', 'video/mp4').send(bytes).expect(404);
+  await h.putPart(body.parts[0], bytes).expect(200);
+  await h.complete(body.clipId).expect(200);
+  const wallet = newWallet().publicKey.toBase58();
+  for (const [path, input] of [
+    [`/api/clips/${body.clipId}/process`, { title: 'x', category: 'Other', walletAddress: null, rightsConfirmed: true }],
+    ['/api/claims/challenge', { clipId: body.clipId, walletAddress: wallet }],
+    ['/api/claims', { clipId: body.clipId, walletAddress: wallet }],
+  ] as const) {
+    assert.equal(code(await h.api().post(path).send(input).expect(404)), 'not_found', path);
+  }
+  // Once it is submitted the part link is dead too, and no new clip is a demo.
+  await h.score(body.clipId).expect(202);
+  await h.putPart(body.parts[0], Buffer.alloc(bytes.length)).expect(404);
+  await h.services().pipeline.idle();
+  const clip = await h.getClip(body.clipId);
+  assert.deepEqual([clip.status, clip.demo], ['scored', false]);
+});
+
 test('daily limits hold under parallel requests', async (t) => {
-  const h = await withApp(t, { tweak: (config) => { config.limits.clipsPerWalletPerDay = 2; config.limits.clipsPerIpPerDay = 3; } });
-  const wallet = newWallet();
+  const h = await withApp(t, {
+    testUserHeader: true,
+    tweak: (config) => { config.limits.clipsPerWalletPerDay = 2; config.limits.clipsPerIpPerDay = 3; },
+  });
   const ids = [];
-  for (let i = 0; i < 4; i++) ids.push(await h.upload(unique()));
-  const results = await Promise.all(ids.map((id) => h.process(id, wallet)));
+  for (let i = 0; i < 4; i++) ids.push(await h.uploadInParts(unique(), 'ana'));
+  const results = await Promise.all(ids.map((id) => h.score(id, 'ana')));
   assert.deepEqual(results.map((res) => res.status).sort(), [202, 202, 429, 429]);
-  await h.process(await h.upload(unique()), newWallet()).expect(202);
-  assert.equal(code(await h.process(await h.upload(unique()), newWallet()).expect(429)), 'daily_limit_reached');
+  const submit = async (user) => h.score(await h.uploadInParts(unique(), user), user);
+  assert.equal((await submit('ben')).status, 202);
+  assert.equal(code(await submit('cat')), 'daily_limit_reached');
   h.advance(DAY + 1000);
-  await h.process(await h.upload(unique()), wallet).expect(202);
+  assert.equal((await submit('ana')).status, 202);
 });
 
 test('clips left in processing are resumed, but not forever', async (t) => {

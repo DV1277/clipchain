@@ -74,7 +74,7 @@ test('a file no bigger than one part is one part', async (t) => {
   const h = await withApp(t);
   const { body } = await h.start(500).expect(201);
   assert.deepEqual([body.partSize, body.partCount, body.parts.length], [500, 1, 1]);
-  assert.ok(body.upload.url, 'the old website still gets its single link');
+  assert.equal(body.upload, undefined);
 });
 
 test('a reopened page sees what arrived and sends only the rest', async (t) => {
@@ -172,10 +172,6 @@ test('nobody else can see, finish or score an upload that has an owner', async (
   await h.complete(body.clipId, 'ana').expect(200);
   assert.equal(code(await h.score(body.clipId, 'ben').expect(404)), 'not_found');
   assert.equal(code(await h.score(body.clipId).expect(404)), 'not_found');
-  // A different account cannot take it through the old address either.
-  await h.api().post(`/api/clips/${body.clipId}/process`).set('X-Test-User', 'ben').send({
-    title: 'Mine', category: 'Other', walletAddress: null, rightsConfirmed: true,
-  }).expect(404);
   await h.score(body.clipId, 'ana').expect(202);
 });
 
@@ -310,13 +306,11 @@ test('the test sign-in header works only where it was turned on', async (t) => {
 test('the wallet on a paid clip is shown to its owner and nobody else', async (t) => {
   const h = await withApp(t);
   const wallet = newWallet();
-  const id = await h.upload(unique());
-  await h.db.query(`UPDATE clips SET user_id = 'ana' WHERE id = $1`, [id]);
-  await h.process(id, wallet).expect(202);
-  await h.services().pipeline.idle();
-  const paid = (await (await h.claim(id, wallet)).body).claim;
+  const { id } = await h.submit(unique(), wallet);
+  const paid = (await h.claim(id, wallet)).body.claim;
   assert.equal(paid.walletAddress, wallet.publicKey.toBase58());
-  assert.equal((await h.view(id, 'ana')).claim.walletAddress, wallet.publicKey.toBase58());
+  const { userId } = await h.account(wallet);
+  assert.equal((await h.view(id, userId)).claim.walletAddress, wallet.publicKey.toBase58());
   for (const user of ['ben', null]) {
     const { claim } = await h.view(id, user);
     assert.deepEqual([claim.walletAddress, claim.signature, claim.explorerUrl], [null, paid.signature, paid.explorerUrl]);
@@ -403,10 +397,16 @@ test('unfinished uploads and old stills are removed by retention', async (t) => 
   assert.deepEqual([after.score, after.stillUrl], [9, null]);
 });
 
-test('the old single upload closes the multipart upload opened beside it', async (t) => {
+test('an upload still listed as open after the file arrived is closed when it is scored', async (t) => {
   const h = await withApp(t);
-  await h.submit(unique(), null);
-  assert.deepEqual(openUploads(h), []);
+  const bytes = sized(200);
+  const { body } = await h.start(bytes.length).expect(201);
+  await h.putPart(body.parts[0], bytes).expect(200);
+  // As if the server stopped between joining the parts and saying so.
+  const { upload_id: uploadId, storage_key: key } = await row(h, body.clipId);
+  await h.storage.completeMultipart(key, uploadId, await h.storage.listParts(key, uploadId));
+  await h.score(body.clipId).expect(202);
+  assert.deepEqual([(await row(h, body.clipId)).upload_id, openUploads(h)], [null, []]);
 });
 
 test('hourly limits are counted in the database, across servers and restarts', async (t) => {

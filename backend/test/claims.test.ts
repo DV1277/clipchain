@@ -15,10 +15,7 @@ const claimRow = async (h, clip) => (await h.db.query('SELECT * FROM claims WHER
 
 test('pays once, to the right wallet, and reports it', async (t) => {
   const { h, wallet, clip } = await withClip(t);
-  const { body: challenge } = await h.challenge(clip.id, wallet).expect(200);
-  for (const part of [clip.id, '0.081 SOL', wallet.publicKey.toBase58(), challenge.nonce, 'devnet']) assert.ok(challenge.message.includes(part));
-
-  const { body } = await h.sendClaim(clip.id, wallet, challenge).expect(200);
+  const { body } = await h.claim(clip.id, wallet);
   assert.equal(body.claim.status, 'confirmed');
   assert.equal(body.claim.explorerUrl, 'https://explorer.solana.com/tx/sig-1?cluster=devnet');
   assert.deepEqual(h.driver.landed, [{
@@ -29,71 +26,82 @@ test('pays once, to the right wallet, and reports it', async (t) => {
   assert.deepEqual((await h.api().get('/api/stats')).body, { clipsScored: 1, payoutsConfirmed: 1, solPaid: 0.081, wallets: 1 });
 });
 
-test('a second claim is rejected, even with a challenge made earlier', async (t) => {
+test('a second claim is rejected, even with a link made earlier', async (t) => {
   const { h, wallet, clip } = await withClip(t);
   const { body: spare } = await h.challenge(clip.id, wallet).expect(200);
-  await (await h.claim(clip.id, wallet)).status;
+  assert.equal((await h.claim(clip.id, wallet)).status, 200);
   assert.equal(code(await h.sendClaim(clip.id, wallet, spare).expect(409)), 'already_claimed');
   assert.equal(code(await h.challenge(clip.id, wallet).expect(409)), 'already_claimed');
+  assert.equal(code(await h.claim(clip.id, wallet)), 'already_claimed');
   assert.equal(h.driver.landed.length, 1);
 });
 
-test('simultaneous claims produce exactly one payout', async (t) => {
+test('simultaneous claims, by account and by link, produce exactly one payout', async (t) => {
   const { h, wallet, clip } = await withClip(t);
-  const challenges = [];
-  for (let i = 0; i < 6; i++) challenges.push((await h.challenge(clip.id, wallet).expect(200)).body);
-  // Different challenges, plus the first one sent twice.
-  const results = await Promise.all([...challenges, challenges[0]].map((c) => h.sendClaim(clip.id, wallet, c)));
+  const { body: link } = await h.challenge(clip.id, wallet).expect(200);
+  const results = await Promise.all([
+    h.sendClaim(clip.id, wallet, link),
+    ...Array.from({ length: 6 }, () => h.claim(clip.id, wallet)),
+  ]);
   assert.equal(h.driver.landed.length, 1);
   assert.ok(results.some((res) => res.body.claim?.status === 'confirmed'));
   for (const res of results) {
-    if (res.body.claim) assert.ok([null, 'sig-1', h.driver.landed[0].signature].includes(res.body.claim.signature));
-    else assert.ok(['already_claimed', 'challenge_expired'].includes(code(res)));
+    if (res.body.claim) assert.ok([null, h.driver.landed[0].signature].includes(res.body.claim.signature));
+    else assert.equal(code(res), 'already_claimed');
   }
   assert.equal((await h.db.query('SELECT * FROM claims')).rows.length, 1);
 });
 
-test('wrong wallet and bad signatures are rejected', async (t) => {
+test('another wallet and bad signatures are rejected', async (t) => {
   const { h, wallet, clip } = await withClip(t);
   const thief = newWallet();
-  assert.equal(code(await h.challenge(clip.id, thief).expect(403)), 'wallet_mismatch');
-  const { body: challenge } = await h.challenge(clip.id, wallet).expect(200);
-  assert.equal(code(await h.sendClaim(clip.id, thief, challenge).expect(403)), 'wallet_mismatch');
-  assert.equal(code(await h.sendClaim(clip.id, wallet, challenge, thief).expect(401)), 'bad_signature');
-  assert.equal(code(await h.sendClaim(clip.id, wallet, { ...challenge, message: `${challenge.message} ` }).expect(401)), 'bad_signature');
-  const garbage = { clipId: clip.id, walletAddress: wallet.publicKey.toBase58(), nonce: challenge.nonce, signature: '0OIl' };
-  assert.equal(code(await h.api().post('/api/claims').send(garbage).expect(401)), 'bad_signature');
+  // To anyone else the clip does not exist.
+  assert.equal(code(await h.claim(clip.id, thief)), 'not_found');
+  assert.equal(code(await h.challenge(clip.id, thief).expect(404)), 'not_found');
+  // Nor does its owner's session reach a wallet that never signed.
+  const mine = await h.claimant(clip.id, wallet);
+  const res = await h.api().post(`/api/clips/${clip.id}/claim`).set(mine).send({ walletAddress: thief.publicKey.toBase58() }).expect(403);
+  assert.equal(code(res), 'wallet_not_verified');
+
+  const { body: link } = await h.challenge(clip.id, wallet).expect(200);
+  assert.equal(code(await h.sendClaim(clip.id, wallet, link, thief).expect(401)), 'bad_signature');
+  assert.equal(code(await h.sendClaim(clip.id, wallet, { ...link, message: `${link.message} ` }).expect(400)), 'invalid_message');
+  const garbage = { walletAddress: wallet.publicKey.toBase58(), message: link.message, signature: '0OIl' };
+  assert.equal(code(await h.api().post(`/api/handoffs/${link.nonce}/claim`).send(garbage).expect(401)), 'bad_signature');
   assert.equal(h.driver.prepared.length, 0);
-  // None of that used up the owner's challenge.
-  await h.sendClaim(clip.id, wallet, challenge).expect(200);
+  // None of that used up the owner's link.
+  await h.sendClaim(clip.id, wallet, link).expect(200);
 });
 
-test('expired, reused and borrowed challenges are rejected', async (t) => {
+test('expired, used and borrowed links are rejected, and a failed payment can be asked for again', async (t) => {
   const { h, wallet, clip } = await withClip(t);
   const { body: old } = await h.challenge(clip.id, wallet).expect(200);
-  h.advance(5 * 60 * 1000 + 1);
-  assert.equal(code(await h.sendClaim(clip.id, wallet, old).expect(410)), 'challenge_expired');
+  h.advance(10 * 60 * 1000 + 1);
+  assert.equal(code(await h.sendClaim(clip.id, wallet, old).expect(410)), 'handoff_expired');
 
   const other = await h.submit(unique(), wallet);
   const { body: borrowed } = await h.challenge(other.id, wallet).expect(200);
-  assert.equal(code(await h.sendClaim(clip.id, wallet, borrowed).expect(410)), 'challenge_expired');
+  const { body: once } = await h.challenge(clip.id, wallet).expect(200);
+  assert.equal(code(await h.sendClaim(clip.id, wallet, { ...borrowed, nonce: once.nonce }).expect(400)), 'invalid_message');
 
   h.driver.prepareError = new Error('rpc down');
-  const { body: once } = await h.challenge(clip.id, wallet).expect(200);
   assert.equal(code(await h.sendClaim(clip.id, wallet, once).expect(503)), 'payout_unavailable');
   h.driver.prepareError = null;
-  assert.equal(code(await h.sendClaim(clip.id, wallet, once).expect(410)), 'challenge_expired');
+  assert.equal(code(await h.sendClaim(clip.id, wallet, once).expect(410)), 'handoff_used');
   assert.equal(h.driver.landed.length, 0);
   // A failed attempt does not cost the owner the bounty.
   assert.equal((await h.claim(clip.id, wallet)).body.claim.status, 'confirmed');
 });
 
-test('a demo clip cannot claim', async (t) => {
+test('a demo clip left from the old website cannot claim', async (t) => {
   const h = await createHarness();
   t.after(() => h.close());
   const clip = await h.submit(unique(), null);
   assert.deepEqual([clip.status, clip.demo, clip.score, clip.payout.eligible, clip.payout.lamports], ['scored', true, 9, false, 0]);
-  assert.equal(code(await h.challenge(clip.id, newWallet()).expect(422)), 'not_eligible');
+  const wallet = newWallet();
+  const { userId } = await h.account(wallet);
+  await h.db.query('UPDATE clips SET user_id = $2 WHERE id = $1', [clip.id, userId]);
+  assert.equal(code(await h.claim(clip.id, wallet)), 'not_eligible');
 });
 
 test('crash between sign and submit does not double pay', async (t) => {

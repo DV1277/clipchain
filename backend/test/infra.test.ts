@@ -11,7 +11,7 @@ import { createLocalStorage } from '../src/storage/local.ts';
 test('migrations run once and transactions roll back', async (t) => {
   const db = await openDatabase();
   t.after(() => db.close());
-  assert.deepEqual(await migrate(db), ['001_init.sql', '002_attempts_and_settings.sql', '003_jobs.sql', '004_flow.sql', '005_accounts.sql']);
+  assert.deepEqual(await migrate(db), ['001_init.sql', '002_attempts_and_settings.sql', '003_jobs.sql', '004_flow.sql', '005_accounts.sql', '006_push.sql', '007_watch.sql']);
   assert.deepEqual(await migrate(db), []);
   await assert.rejects(db.transaction(async (tx) => {
     await tx.query(`INSERT INTO app_settings VALUES ('a', 'b')`);

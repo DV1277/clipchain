@@ -4,7 +4,7 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { pipeline } from 'stream/promises';
 import { limitBytes } from './limit.ts';
 
-const KEY_PATTERN = /^(clips\/[0-9a-f-]{36}\.(mp4|mov|webm)|stills\/[0-9a-f-]{36}\.jpg)$/;
+const KEY_PATTERN = /^(clips\/[0-9a-f-]{36}\.(mp4|mov|webm)|stills\/[0-9a-f-]{36}\.jpg|watch\/[0-9a-f-]{36}\.(mp4|jpg))$/;
 const UPLOAD_ID_PATTERN = /^[0-9a-f]{32}$/;
 
 // Development storage. Uploads go through PUT /api/uploads/local/:clipId, or

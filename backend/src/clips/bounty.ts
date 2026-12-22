@@ -2,7 +2,9 @@ import { bountyLamports, LAMPORTS_PER_SOL } from '../payout/formula.ts';
 
 // A scored clip's bounty, with a sentence that explains it. Used for scores
 // set by the models and for scores set by a person.
-function payoutFor({ demo, scoreX10 }, bounty) {
+function payoutFor({ demo, scoreX10, example = false }, bounty) {
+  // Examples in Watch belong to no one here, so nothing may be claimed on them.
+  if (example) return { lamports: 0, reason: 'This is an example clip for Watch. Examples are never paid.' };
   const lamports = bountyLamports(scoreX10, bounty);
   const sol = lamports / LAMPORTS_PER_SOL;
   if (lamports === 0) {

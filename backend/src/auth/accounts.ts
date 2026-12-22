@@ -3,6 +3,7 @@
 import { randomBytes, randomUUID } from 'crypto';
 import type { Me, SignInMethod, Wallet, WalletAttachResponse } from '../../../shared/account.ts';
 import { ApiError } from '../lib/errors.ts';
+import { movePush } from '../notify/outbox.ts';
 import { putOnce, sha256, takeOnce } from './siws.ts';
 
 const JOIN_TTL_MS = 5 * 60 * 1000;
@@ -109,6 +110,7 @@ function attachWallet(db, userId: string, address: string, now: Date): Promise<W
     // An account with no way left to sign in could never be reached again.
     if (owner && !(await signInMethods(tx, owner, true)).length) {
       await tx.query('UPDATE clips SET user_id = $2 WHERE user_id = $1', [owner, userId]);
+      await movePush(tx, owner, userId);
       await tx.query('DELETE FROM users WHERE id = $1', [owner]);
     }
     return added;
@@ -135,6 +137,7 @@ function confirmJoin(db, userId: string, joinToken: unknown, now: Date): Promise
     for (const table of ['clips', 'wallets', 'accounts', 'passkeys', 'handoffs']) {
       await tx.query(`UPDATE ${table} SET user_id = $1 WHERE user_id = $2`, [userId, from]);
     }
+    await movePush(tx, from, userId);
     await tx.query('DELETE FROM users WHERE id = $1', [from]);
     // Keep what the other account had and this one lacks.
     if (gone.email_verified && !isPlaceholderEmail(gone.email) && isPlaceholderEmail(keep.email)) {
@@ -153,6 +156,7 @@ const moveTemporary = (db, fromId: string, toId: string) => db.transaction(async
   if (!rows.length) return;
   await tx.query('UPDATE clips SET user_id = $1 WHERE user_id = $2', [toId, fromId]);
   await tx.query('UPDATE handoffs SET user_id = $1 WHERE user_id = $2', [toId, fromId]);
+  await movePush(tx, fromId, toId);
 });
 
 async function listWallets(conn, userId: string): Promise<Wallet[]> {

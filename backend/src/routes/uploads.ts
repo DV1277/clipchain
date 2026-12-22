@@ -73,8 +73,6 @@ export default function uploadRoutes({ db, storage, config, clock, logger, limit
     const now = clock();
     const partSize = Math.min(partBytes, size);
     const partCount = Math.ceil(size / partSize);
-    // The single PUT link is for the old website, which reads only `upload`.
-    const upload = await storage.presignPut({ clipId: id, key, contentType, size });
     const { uploadId } = await storage.createMultipart({ key, contentType });
     const { rows: [clip] } = await db.query(
       `INSERT INTO clips (id, created_at, stages, storage_key, content_type, size_bytes, ip_hash, delete_after,
@@ -86,7 +84,7 @@ export default function uploadRoutes({ db, storage, config, clock, logger, limit
     const session: UploadSession = {
       clipId: id, partSize, partCount, parts: await links(clip, allParts(clip).slice(0, MAX_LINKS)),
     };
-    res.status(201).json({ ...session, upload });
+    res.status(201).json(session);
   }));
 
   router.get('/uploads/:clipId', limiter('upload-progress', { perHour: 600 }), asyncRoute(async (req, res) => {
@@ -132,7 +130,7 @@ export default function uploadRoutes({ db, storage, config, clock, logger, limit
       await closeUpload(clip);
       res.json({ clipId: clip.id, size: clip.size_bytes });
     };
-    // Asked twice, or the old single PUT was used.
+    // Asked twice.
     if (await stored(clip)) return done();
 
     const parts = clip.upload_id ? await storage.listParts(clip.storage_key, clip.upload_id) : null;
@@ -177,15 +175,6 @@ export default function uploadRoutes({ db, storage, config, clock, logger, limit
       if (!rows[0]) throw new ApiError(404, 'not_found', 'There is no upload waiting with that id.');
       return rows[0];
     };
-
-    router.put('/uploads/local/:clipId', asyncRoute(async (req, res) => {
-      const clip = await waiting(req.params.clipId);
-      if (req.headers['content-type'] !== clip.content_type) throw invalid('The file type does not match the upload.');
-      // Mirrors S3, where the signed length must match exactly.
-      if (Number(req.headers['content-length']) !== clip.size_bytes) throw invalid('The file size does not match the upload.');
-      await storage.write(clip.storage_key, req, clip.size_bytes);
-      res.json({ ok: true });
-    }));
 
     router.put('/uploads/local/:clipId/parts/:partNumber', asyncRoute(async (req, res) => {
       const clip = await waiting(req.params.clipId);

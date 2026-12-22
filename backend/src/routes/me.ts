@@ -7,7 +7,7 @@ import { deleteAccount } from '../auth/erase.ts';
 import { requireAccount, requireUser } from '../auth/session.ts';
 
 // Twenty characters at most, so a handle can never be a wallet address (32 to 44).
-const HANDLE = /^[a-z0-9_]{3,20}$/;
+export const HANDLE = /^[a-z0-9_]{3,20}$/;
 
 export default function meRoutes(context) {
   const { db, auth, sessions, limiter } = context;

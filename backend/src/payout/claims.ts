@@ -1,13 +1,9 @@
-import { randomBytes, randomUUID } from 'crypto';
-import nacl from 'tweetnacl';
-import { PublicKey } from '@solana/web3.js';
+import { randomUUID } from 'crypto';
 import { ApiError } from '../lib/errors.ts';
 import { lock } from '../db/index.ts';
 import { redact } from '../auth/redact.ts';
-import { isPayable } from '../clips/view.ts';
-import { LAMPORTS_PER_SOL } from './formula.ts';
+import { queueNotification } from '../notify/outbox.ts';
 
-const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // How long a claim request waits for the network before answering "pending".
 const CONFIRM_WAIT_MS = 30 * 1000;
@@ -16,7 +12,7 @@ const POLL_MS = 1500;
 const UNSIGNED_STALE_MS = 2 * 60 * 1000;
 
 // May this clip be paid to its account? Where it goes is chosen at claim time,
-// so unlike the older flow no wallet is needed on the clip itself.
+// so no wallet is needed on the clip itself.
 const isClaimable = (clip) => clip.status === 'scored' && !clip.demo && !clip.deleted_at
   && Boolean(clip.sha256) && Number(clip.payout_lamports) > 0;
 
@@ -25,9 +21,6 @@ const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const errors = {
   notFound: () => new ApiError(404, 'not_found', 'There is no clip with that id.'),
   notEligible: (reason) => new ApiError(422, 'not_eligible', reason || 'This clip cannot be paid.'),
-  walletMismatch: () => new ApiError(403, 'wallet_mismatch', 'Only the wallet that submitted this clip can claim its bounty.'),
-  badSignature: () => new ApiError(401, 'bad_signature', 'The signature does not match this claim.'),
-  challengeExpired: () => new ApiError(410, 'challenge_expired', 'This claim request has expired or was already used. Please start again.'),
   alreadyClaimed: () => new ApiError(409, 'already_claimed', 'The bounty for this clip has already been claimed.'),
   walletNotVerified: () => new ApiError(403, 'wallet_not_verified', 'Add this wallet to your account first.'),
   handoffUsed: () => new ApiError(410, 'handoff_used', 'This link has already been used.'),
@@ -37,14 +30,14 @@ const errors = {
 
 // Who may ask for a payment:
 //
-//   challenge  A signature from the wallet named on the clip (routes/claims.ts).
 //   account    The clip's owner, to a wallet verified on their account.
 //   handoff    Whoever holds the owner's one-time link, to the wallet that signs.
 //
 // How a clip is paid at most once, whoever asks:
 //
 //   1. reserve  In one locked transaction: check the asker (and use up the
-//               challenge or link), check the daily cap, and insert the claim.
+//               link, if that is the way in), check the daily cap, and insert
+//               the claim.
 //               Unique indexes on clip_id and clip_hash back this up.
 //   2. prepare  Sign a transfer without sending it.
 //   3. save     Store the signature, but only if the row still holds no
@@ -57,15 +50,6 @@ const errors = {
 // land, so two live transfers never exist for one clip.
 function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFIRM_WAIT_MS, pollMs = POLL_MS }) {
   const { cluster } = config.solana;
-
-  async function loadPayableClip(clipId, walletAddress) {
-    const { rows } = await db.query('SELECT * FROM clips WHERE id = $1', [clipId]);
-    const clip = rows[0];
-    if (!clip || clip.deleted_at) throw errors.notFound();
-    if (!isPayable(clip)) throw errors.notEligible(clip.payout_reason);
-    if (clip.wallet_address !== walletAddress) throw errors.walletMismatch();
-    return clip;
-  }
 
   async function findClaim(clip, conn = db) {
     const { rows } = await conn.query('SELECT * FROM claims WHERE clip_id = $1 OR clip_hash = $2', [clip.id, clip.sha256]);
@@ -98,60 +82,6 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
   async function assertVerified(conn, userId, walletAddress) {
     const { rows } = await conn.query('SELECT 1 FROM wallets WHERE user_id = $1 AND address = $2', [userId, walletAddress]);
     if (!rows.length) throw errors.walletNotVerified();
-  }
-
-  async function createChallenge({ clipId, walletAddress }) {
-    const clip = await loadPayableClip(clipId, walletAddress);
-    assertClaimable(clip, await findClaim(clip));
-    if (!driver.address()) throw errors.unavailable();
-
-    const nonce = randomBytes(24).toString('hex');
-    const expiresAt = new Date(clock().getTime() + CHALLENGE_TTL_MS);
-    const message = [
-      'Clipchain bounty claim',
-      '',
-      'Sign this message to prove you own this wallet. It does not cost anything and does not move any of your funds.',
-      '',
-      `Clip: ${clip.id}`,
-      `Amount: ${clip.payout_lamports / LAMPORTS_PER_SOL} SOL`,
-      `Wallet: ${walletAddress}`,
-      `Network: ${cluster}`,
-      `Nonce: ${nonce}`,
-      `Expires: ${expiresAt.toISOString()}`,
-    ].join('\n');
-    await db.query(
-      'INSERT INTO claim_challenges (nonce, clip_id, wallet_address, message, expires_at) VALUES ($1, $2, $3, $4, $5)',
-      [nonce, clip.id, walletAddress, message, expiresAt],
-    );
-    return { nonce, message, expiresAt: expiresAt.toISOString() };
-  }
-
-  async function verifyChallenge({ clipId, walletAddress, nonce, signature }) {
-    const { rows } = await db.query(
-      'SELECT * FROM claim_challenges WHERE nonce = $1 AND clip_id = $2 AND wallet_address = $3',
-      [nonce, clipId, walletAddress],
-    );
-    const challenge = rows[0];
-    if (!challenge || challenge.used_at || challenge.expires_at <= clock()) throw errors.challengeExpired();
-    const valid = nacl.sign.detached.verify(
-      Buffer.from(challenge.message, 'utf8'), signature, new PublicKey(walletAddress).toBytes(),
-    );
-    if (!valid) throw errors.badSignature();
-  }
-
-  async function claim({ clipId, walletAddress, nonce, signature }) {
-    const clip = await loadPayableClip(clipId, walletAddress);
-    const existing = await findClaim(clip);
-    assertClaimable(clip, existing);
-    await verifyChallenge({ clipId, walletAddress, nonce, signature });
-
-    return send(clip, existing, walletAddress, async (tx, now) => {
-      const used = await tx.query(
-        'UPDATE claim_challenges SET used_at = $2 WHERE nonce = $1 AND used_at IS NULL AND expires_at > $2 RETURNING nonce',
-        [nonce, now],
-      );
-      if (!used.rows.length) throw errors.challengeExpired();
-    });
   }
 
   async function claimForAccount({ clipId, userId, walletAddress }) {
@@ -290,11 +220,14 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
       return claimRow;
     }
     if (state === 'confirmed') {
-      await db.query(
-        `UPDATE claims SET status = 'confirmed', confirmed_at = $3, error = NULL
-         WHERE id = $1 AND signature = $2 AND status = 'pending'`,
-        [claimRow.id, claimRow.signature, clock()],
-      );
+      await db.transaction(async (tx) => {
+        const { rows } = await tx.query(
+          `UPDATE claims SET status = 'confirmed', confirmed_at = $3, error = NULL
+           WHERE id = $1 AND signature = $2 AND status = 'pending' RETURNING clip_id`,
+          [claimRow.id, claimRow.signature, clock()],
+        );
+        if (rows.length) await queueNotification(tx, rows[0].clip_id, 'bounty_sent', clock());
+      });
     } else if (state === 'failed' || state === 'expired') {
       await db.query(
         `UPDATE claims SET status = 'failed', error = $3 WHERE id = $1 AND signature = $2 AND status = 'pending'`,
@@ -319,7 +252,7 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
     return rows.length;
   }
 
-  return { createChallenge, claim, claimForAccount, claimForHandoff, checkClaimable, settlePending };
+  return { claimForAccount, claimForHandoff, checkClaimable, settlePending };
 }
 
 export { createClaims, isClaimable };

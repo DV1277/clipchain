@@ -3,7 +3,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { rateLimit } from 'express-rate-limit';
 import { ApiError, asyncRoute } from './lib/errors.ts';
-import { TRUSTED_PROXIES, createIpHasher } from './lib/ip.ts';
+import { TRUSTED_PROXIES, createIpHasher, trustWebsite } from './lib/ip.ts';
 import { createPipeline } from './clips/pipeline.ts';
 import { createRetention } from './clips/retention.ts';
 import { createClaims } from './payout/claims.ts';
@@ -14,13 +14,24 @@ import { redact } from './auth/redact.ts';
 import metaRoutes from './routes/meta.ts';
 import uploadRoutes from './routes/uploads.ts';
 import clipRoutes from './routes/clips.ts';
-import claimRoutes from './routes/claims.ts';
 import feedbackRoutes from './routes/feedback.ts';
 import meRoutes from './routes/me.ts';
+import exportRoutes from './routes/export.ts';
 import walletRoutes from './routes/wallets.ts';
 import chainRoutes from './routes/chain.ts';
 import claimClipRoutes from './routes/claim.ts';
 import handoffRoutes from './routes/handoffs.ts';
+import watchRoutes from './routes/watch.ts';
+import reportRoutes from './routes/reports.ts';
+import adminRoutes from './routes/admin.ts';
+import mediaRoutes from './routes/media.ts';
+import { createWatchFiles } from './watch/files.ts';
+import { createShares } from './watch/shares.ts';
+import { createFeed } from './watch/feed.ts';
+import { createReports } from './watch/reports.ts';
+import { createAdmin } from './watch/admin.ts';
+import pushRoutes from './routes/push.ts';
+import { createNotifier } from './notify/send.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // New temporary accounts per network address per hour.
@@ -77,18 +88,24 @@ function createLimiter({ enabled, db, clock, hashIp }) {
 // Required: config, db (migrated), storage, payoutDriver, analyzer.
 // Optional, mostly for tests: clock, logger, rateLimits, claimOptions,
 // pipelineOptions ({ work: false } leaves scoring to a separate worker),
-// testUserHeader (tests only: the X-Test-User header says who is asking).
+// testUserHeader (tests only: the X-Test-User header says who is asking),
+// watchOptions ({ publicStore, purge }: see watch/files.ts),
 // emailSender (see auth/email.ts; null switches email sign-in off).
+// pushSend stands in for web-push's sendNotification in tests.
 function createApp({
   config, db, storage, payoutDriver, analyzer,
   clock = () => new Date(), logger = console, rateLimits = true, claimOptions = {}, pipelineOptions = {},
-  testUserHeader = false, emailSender = undefined,
+  testUserHeader = false, emailSender = undefined, watchOptions = {}, pushSend = undefined,
 }) {
   // Checked first, so nothing else can fail before this does.
   if (testUserHeader && config.env !== 'test') throw new Error('testUserHeader is for tests only.');
   const shared ={ config, db, storage, analyzer, driver: payoutDriver, clock, logger };
+  const files = createWatchFiles({ db, storage, config, logger, ...watchOptions });
+  // In tests (pollMs 0) it sends only when drain() is called.
+  const notifier = createNotifier({ ...shared, send: pushSend, pollMs: (pipelineOptions as { pollMs?: number }).pollMs === 0 ? 0 : undefined });
   const services = {
-    pipeline: createPipeline({ ...shared, ...pipelineOptions }),
+    notifier,
+    pipeline: createPipeline({ ...shared, watchFiles: files, notifier, ...pipelineOptions }),
     claims: createClaims({ ...shared, ...claimOptions }),
     runRetention: createRetention(shared),
   };
@@ -106,12 +123,27 @@ function createApp({
       }
     },
   });
-  const context = { ...shared, ...services, auth, sessions, limiter: createLimiter({ enabled: rateLimits, db, clock, hashIp }), hashIp };
+  const shares = createShares({ ...shared, files, pipeline: services.pipeline });
+  const watch = {
+    files,
+    shares,
+    feed: createFeed({ db, files, clock }),
+    reports: createReports({ db, shares, files, clock }),
+    admin: createAdmin({ ...shared, files, shares, pipeline: services.pipeline }),
+  };
+  const context = { ...shared, ...services, ...watch, auth, sessions, limiter: createLimiter({ enabled: rateLimits, db, clock, hashIp }), hashIp };
 
   const app = express();
   app.locals.services = services;
   app.set('trust proxy', TRUSTED_PROXIES);
+  // First, so every limit and hash below sees the visitor and not the website.
+  app.use(trustWebsite(config.proxySecret));
+  if (config.env === 'production' && !config.proxySecret) {
+    logger.warn?.('[server] PROXY_SECRET is not set: everyone who comes through the website shares one set of hourly and daily limits.');
+  }
   app.use(helmet());
+  // Public files, outside /api: no session is read for them.
+  app.use('/media', mediaRoutes(context));
   app.use(cors({
     origin: config.frontendUrl.replace(/\/+$/, ''),
     methods: ['GET', 'POST', 'PUT'],
@@ -151,9 +183,12 @@ function createApp({
     });
   }
 
+  // Watch comes first: taking a share down has to run before a delete.
   const routers = [
-    metaRoutes, uploadRoutes, clipRoutes, claimRoutes, feedbackRoutes,
-    meRoutes, walletRoutes, chainRoutes, claimClipRoutes, handoffRoutes,
+    watchRoutes, reportRoutes, adminRoutes,
+    metaRoutes, uploadRoutes, clipRoutes, feedbackRoutes, meRoutes,
+    exportRoutes, walletRoutes, chainRoutes, claimClipRoutes, handoffRoutes,
+    pushRoutes,
   ];
   for (const routes of routers) {
     app.use('/api', routes(context));

@@ -10,6 +10,11 @@ import { CLASSES } from '../scoring/baselines.ts';
 import { STAGE_NAMES } from './view.ts';
 import * as defaultVideo from './video.ts';
 import { stillKeyFor } from './retention.ts';
+import { detectFlashes as defaultDetectFlashes } from '../watch/flashes.ts';
+import { createWatchFiles } from '../watch/files.ts';
+import { COPY_OPEN, createCopies } from '../watch/copies.ts';
+import { queueNotification } from '../notify/outbox.ts';
+import { createNotifier } from '../notify/send.ts';
 
 const CONCURRENCY = 2;
 const LEASE_MS = 90 * 1000; // a dead worker's job is free again after this long
@@ -20,6 +25,7 @@ const MAX_ATTEMPTS = 3;
 const VIDEO_TYPES = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm' };
 const ANALYSIS_TIMEOUT_MS = 15 * 60 * 1000; // converting waits its turn, so this covers two conversions and both models
 const STALE_TMP_MS = 60 * 60 * 1000;
+const SWEEP_MS = 10 * 60 * 1000; // shared copies: see watch/copies.ts
 const TRY_AGAIN = 'Something went wrong on our side while processing this clip. Nothing was paid. Please upload it again.';
 
 // Ends processing early with a result the user can act on.
@@ -80,9 +86,23 @@ function withTimeout(promise, ms, message) {
 
 // `work: false` gives a pipeline that only adds jobs, for an API that leaves
 // scoring to a separate worker process.
-// `video` cuts and takes stills (clips/video.ts). Tests stand in for it.
-function createPipeline({ db, storage, analyzer, config, clock, logger, video = defaultVideo, work = true, pollMs = POLL_MS }) {
+// `video` cuts and takes stills (clips/video.ts). Tests stand in for it, and
+// then flashing is only checked if they give `video.flashes`.
+function createPipeline({
+  db, storage, analyzer, config, clock, logger, video = defaultVideo, work = true, pollMs = POLL_MS,
+  detectFlashes = video === defaultVideo ? defaultDetectFlashes : (video as any).flashes,
+  watchFiles = createWatchFiles({ db, storage, config, logger }),
+  // Sends what finished clips put in the outbox, in whichever process runs this.
+  notifier = createNotifier({ db, config, clock, logger, pollMs: pollMs > 0 ? undefined : 0 }),
+}) {
   const { limits, bounty } = config;
+  const copies = createCopies({ db, storage, files: watchFiles, config, clock, logger });
+  // The kinds of job, and what keeps one open: it is done when its own query on
+  // the clip ($2) finds nothing left to do.
+  const kinds = {
+    score: { run: (job) => run(job.clip_id), open: `SELECT 1 FROM clips WHERE id = $2 AND status = 'processing'` },
+    copy: { run: (job) => copies.run(job), open: COPY_OPEN },
+  };
   const matcher = () => ({ similarity: analyzer.similarity, threshold: analyzer.NEAR_DUPLICATE_THRESHOLD });
 
   // ---- queue ----------------------------------------------------------------
@@ -93,17 +113,21 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
   let stopped = !work;
   let poll = null;
   let heartbeat = null;
+  let sweeper = null;
   const mine = new Map(); // job id -> clip id, for the jobs this process holds
 
-  // Adds a scoring job. Pass the transaction that set the clip to
-  // 'processing', so a clip can never be left processing with no job.
-  async function enqueue(id, conn = db) {
+  // Adds a job. Pass the transaction that made the change the job is for (a
+  // clip set to 'processing', say), so it can never be left with no job.
+  async function enqueue(id, conn = db, kind: keyof typeof kinds = 'score') {
     await conn.query(
-      `INSERT INTO jobs (kind, clip_id, run_after) VALUES ('score', $1, $2) ON CONFLICT DO NOTHING`,
-      [id, clock()],
+      `INSERT INTO jobs (kind, clip_id, run_after) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+      [kind, id, clock()],
     );
     if (conn === db) kick();
   }
+
+  const sweep = () => copies.sweep((id) => enqueue(id, db, 'copy'))
+    .catch((err) => logger.error('[watch] sweep failed:', err.message));
 
   // Looks for work now instead of at the next poll.
   function kick() {
@@ -116,22 +140,22 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
       `UPDATE jobs SET state = 'running', attempts = attempts + 1, locked_until = $2
        WHERE id = (
          SELECT id FROM jobs
-         WHERE kind = 'score' AND ((state = 'waiting' AND run_after <= $1) OR (state = 'running' AND locked_until < $1))
+         WHERE kind = ANY($3::text[]) AND ((state = 'waiting' AND run_after <= $1) OR (state = 'running' AND locked_until < $1))
          ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
        ) RETURNING *`,
-      [now, new Date(now.getTime() + LEASE_MS)],
+      [now, new Date(now.getTime() + LEASE_MS), Object.keys(kinds)],
     );
     return rows[0] ?? null;
   }
 
-  // A job is done when its clip has left 'processing'. If it has not, run()
-  // could not save anything (the database was down, say), so it waits and
+  // A scoring job is done when its clip has left 'processing'. If it has not,
+  // run() could not save anything (the database was down, say), so it waits and
   // goes again. run() counts attempts and gives up after MAX_ATTEMPTS.
   async function finish(job) {
     const now = clock();
     await db.query(
       `UPDATE jobs SET locked_until = NULL, finished_at = $3,
-         state = CASE WHEN EXISTS (SELECT 1 FROM clips WHERE id = $2 AND status = 'processing') THEN 'waiting' ELSE 'done' END,
+         state = CASE WHEN EXISTS (${kinds[job.kind].open}) THEN 'waiting' ELSE 'done' END,
          run_after = $4
        WHERE id = $1`,
       [job.id, job.clip_id, now, new Date(now.getTime() + RETRY_AFTER_MS)],
@@ -147,8 +171,8 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
         if (!job) break;
         active += 1;
         mine.set(job.id, job.clip_id);
-        run(job.clip_id)
-          .catch((err) => logger.error(`[pipeline] ${job.clip_id} could not be saved:`, err.message))
+        kinds[job.kind].run(job)
+          .catch((err) => logger.error(`[pipeline] the ${job.kind} job of ${job.clip_id} failed:`, err.message))
           .then(() => finish(job))
           .catch((err) => logger.error(`[pipeline] job ${job.id} could not be closed:`, err.message))
           .finally(() => {
@@ -184,6 +208,11 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
       heartbeat = setInterval(renew, HEARTBEAT_MS);
       heartbeat.unref?.();
     }
+    if (pollMs > 0 && !sweeper) {
+      sweeper = setInterval(sweep, SWEEP_MS);
+      sweeper.unref?.();
+    }
+    notifier.start();
     kick();
   }
 
@@ -192,11 +221,14 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
   async function stop(waitMs = 30_000) {
     stopped = true;
     clearInterval(poll);
+    clearInterval(sweeper);
     poll = null;
+    sweeper = null;
     const until = Date.now() + waitMs;
     while ((active || taking) && Date.now() < until) await sleep(20);
     clearInterval(heartbeat);
     heartbeat = null;
+    await notifier.stop();
   }
 
   // Resolves once no job is ready or running. Used by tests and scripts.
@@ -234,6 +266,9 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
     } catch (err) {
       const rejection = toRejection(err);
       if (rejection.status === 'error') logger.error(`[pipeline] ${id} failed:`, err.message);
+      // Why a file could not be read, so a wrong "Couldn't read it" can be traced.
+      // The message is ffprobe's or ours, never the person's data.
+      else if (rejection.status === 'unscorable') (logger.warn ?? logger.error).call(logger, `[pipeline] ${id} unscorable:`, err.message);
       await stages.finish(rejection.status !== 'duplicate');
       await reject(clip, rejection);
     } finally {
@@ -283,11 +318,23 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
         'analysis timed out',
       ),
       frameHashes(clip, filePath, stages),
+      markFlashes(clip, filePath),
     ]);
     if (hashes.status === 'rejected') throw hashes.reason;
     if (analysis.status === 'rejected') throw analysis.reason;
     await stages.finish(false);
     await saveResult(clip, { clipId: clip.id, sha256, hashes: hashes.value }, analysis.value);
+  }
+
+  // For Watch, which never autoplays a flashing clip. Scoring does not need it,
+  // so a failure only leaves it for the shared copy job to check.
+  async function markFlashes(clip, filePath) {
+    if (!detectFlashes) return;
+    try {
+      await db.query('UPDATE clips SET flashes = $2 WHERE id = $1', [clip.id, await detectFlashes(filePath)]);
+    } catch (err) {
+      logger.error(`[pipeline] could not check ${clip.id} for flashing:`, err.message);
+    }
   }
 
   // Containers can round a 60 second clip up by a frame or two.
@@ -398,7 +445,7 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
     const scored = result.outcome === 'scored';
     if (scored && !Number.isInteger(result.scoreX10)) throw new Error('scoring returned no score');
     const payout = scored
-      ? payoutFor({ demo: clip.demo, scoreX10: result.scoreX10 }, bounty)
+      ? payoutFor({ demo: clip.demo, example: clip.is_example, scoreX10: result.scoreX10 }, bounty)
       : { lamports: 0, reason: 'Only scored clips can be paid.' };
 
     await db.transaction(async (tx) => {
@@ -423,6 +470,7 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
           payout.lamports, payout.reason, scored ? null : messageFor(clip, result),
           modelTitle(result.receipt), result.receipt?.category ?? null],
       );
+      await queueNotification(tx, clip.id, 'score_ready', clock());
     });
   }
 
@@ -440,13 +488,17 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
   const duplicateRejection = (duplicate) => new Rejection('duplicate', DUPLICATE_MESSAGES[duplicate.kind], duplicate);
 
   async function reject(clip, { status, message, duplicate }) {
-    const { rows: [files] } = await db.query(
-      `UPDATE clips SET status = $2, message = $3, payout_lamports = 0, payout_reason = $4,
-         duplicate_of = $5, duplicate_kind = $6, duplicate_similarity = $7
-       WHERE id = $1 AND status = 'processing' RETURNING storage_key, spare_key`,
-      [clip.id, status, message, 'Only scored clips can be paid.',
-        duplicate?.id ?? null, duplicate?.kind ?? null, duplicate?.similarity ?? null],
-    );
+    const files = await db.transaction(async (tx) => {
+      const { rows: [row] } = await tx.query(
+        `UPDATE clips SET status = $2, message = $3, payout_lamports = 0, payout_reason = $4,
+           duplicate_of = $5, duplicate_kind = $6, duplicate_similarity = $7
+         WHERE id = $1 AND status = 'processing' RETURNING storage_key, spare_key`,
+        [clip.id, status, message, 'Only scored clips can be paid.',
+          duplicate?.id ?? null, duplicate?.kind ?? null, duplicate?.similarity ?? null],
+      );
+      if (row) await queueNotification(tx, clip.id, 'score_ready', clock());
+      return row;
+    });
     if (!files) return; // already finished elsewhere, and its files with it
     // The video has no further use. If this fails, the retention job gets it.
     try {
@@ -503,6 +555,7 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
       [clock()],
     );
     const { rows: [{ n }] } = await db.query(`SELECT COUNT(*)::int AS n FROM clips WHERE status = 'processing'`);
+    if (work) await sweep();
     if (work) start();
     return n;
   }
@@ -519,7 +572,7 @@ function createPipeline({ db, storage, analyzer, config, clock, logger, video = 
   }
 
   if (work) start();
-  return { enqueue, kick, idle, resume, start, stop };
+  return { enqueue, kick, idle, resume, start, stop, sweep };
 }
 
 export { createPipeline, keptPart, modelTitle };

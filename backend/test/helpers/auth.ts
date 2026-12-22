@@ -79,7 +79,8 @@ async function createAuthHarness({ tweak = null, rateLimits = false, appOptions 
   async function uploadWith(client) {
     const bytes = Buffer.from(JSON.stringify(unique()));
     const { body } = await client.post('/api/uploads').send({ contentType: 'video/mp4', size: bytes.length }).expect(201);
-    await client.put(new URL(body.upload.url).pathname).set('Content-Type', 'video/mp4').send(bytes).expect(200);
+    await h.putPart(body.parts[0], bytes).expect(200);
+    await client.post(`/api/uploads/${body.clipId}/complete`).expect(200);
     return body.clipId;
   }
 

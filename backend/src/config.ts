@@ -11,12 +11,36 @@ const int = (name, fallback) => {
   return value;
 };
 const str = (name, fallback = null) => process.env[name] || fallback;
+// Switches are exactly true or false, so a typo cannot open something.
+const bool = (name) => {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '' || raw === 'false') return false;
+  if (raw === 'true') return true;
+  throw new Error(`${name} must be true or false, got "${raw}"`);
+};
+
+// VAPID keys sign what is sent to the browsers' push services. Make a pair once
+// with `npx web-push generate-vapid-keys`; changing it drops every subscription.
+function pushKeys() {
+  const publicKey = str('VAPID_PUBLIC_KEY');
+  const privateKey = str('VAPID_PRIVATE_KEY');
+  const subject = str('VAPID_SUBJECT');
+  if (!publicKey && !privateKey && !subject) return null;
+  const is = (value, length) => /^[A-Za-z0-9_-]+$/.test(value ?? '') && Buffer.from(value, 'base64url').length === length;
+  if (!is(publicKey, 65) || !is(privateKey, 32) || !/^(mailto:|https:\/\/)\S+$/.test(subject ?? '')) {
+    throw new Error('Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (mailto: or https:) together, or none of them.');
+  }
+  return { publicKey, privateKey, subject };
+}
 
 const config = {
   env: str('NODE_ENV', 'development'),
   port: int('PORT', 3001),
   frontendUrl: str('FRONTEND_URL', 'http://localhost:3000'),
   publicApiUrl: str('PUBLIC_API_URL', `http://localhost:${int('PORT', 3001)}`),
+  // Shared with the website, which sends it with the visitor's address
+  // (lib/ip.ts). Without it everyone behind the website counts as one visitor.
+  proxySecret: str('PROXY_SECRET'),
 
   // Postgres in production. Without DATABASE_URL an embedded PGlite database is
   // stored in backend/data so the app runs with no setup.
@@ -55,6 +79,20 @@ const config = {
     google: { clientId: str('GOOGLE_CLIENT_ID'), clientSecret: str('GOOGLE_CLIENT_SECRET') },
     apple: { clientId: str('APPLE_CLIENT_ID'), clientSecret: str('APPLE_CLIENT_SECRET') },
   },
+
+  // Sharing and Watch. Both switches are off until the legal work is done.
+  // Shared copies go to a second bucket with its own public address; without
+  // S3_PUBLIC_BUCKET they are on local disk and the API serves them at /media.
+  watch: {
+    sharingOpen: bool('SHARING_OPEN'),
+    watchOpen: bool('WATCH_OPEN'),
+    publicBucket: str('S3_PUBLIC_BUCKET'),
+    publicMediaUrl: str('PUBLIC_MEDIA_URL'),
+    localPublicDir: path.join(import.meta.dirname, '../data/public'),
+    sharesPerDay: 5,
+  },
+  // Notifications (web push). Off unless all three VAPID values are set.
+  push: pushKeys(),
 
   geminiApiKey: str('GEMINI_API_KEY'),
   // Measured 16 Dec 2026: gemini-3.8-flash returned 503 or timed out on most video
@@ -106,6 +144,17 @@ if (!['live', 'fake'].includes(config.analyzer.kind)) {
 }
 if (config.analyzer.kind === 'fake' && config.env === 'production') {
   throw new Error('ANALYZER=fake makes up scores, so it is refused when NODE_ENV=production.');
+}
+
+if (config.proxySecret && config.proxySecret.length < 32) {
+  throw new Error('PROXY_SECRET must be at least 32 characters (openssl rand -base64 32).');
+}
+if (config.watch.publicBucket) {
+  // A public address on the originals' bucket would publish every upload.
+  if (config.watch.publicBucket === config.s3.bucket) throw new Error('S3_PUBLIC_BUCKET must be a different bucket from S3_BUCKET.');
+  if (!config.watch.publicMediaUrl) throw new Error('PUBLIC_MEDIA_URL is required with S3_PUBLIC_BUCKET.');
+} else if (config.env === 'production' && config.s3.bucket && (config.watch.sharingOpen || config.watch.watchOpen)) {
+  throw new Error('SHARING_OPEN and WATCH_OPEN need S3_PUBLIC_BUCKET and PUBLIC_MEDIA_URL.');
 }
 
 if (!['devnet', 'localnet'].includes(config.solana.cluster)) {

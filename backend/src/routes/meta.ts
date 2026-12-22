@@ -31,6 +31,10 @@ export default function metaRoutes({ db, config, driver, logger, auth }) {
       retentionDays: config.limits.retentionDays,
       categories: CATEGORIES,
       auth: auth.enabled,
+      sharingOpen: Boolean(config.watch?.sharingOpen),
+      watchOpen: Boolean(config.watch?.watchOpen),
+      // Null when notifications are switched off.
+      push: config.push ? { publicKey: config.push.publicKey } : null,
     });
   });
 

@@ -2,7 +2,7 @@ import fs from 'fs';
 import { pipeline as pipe } from 'stream/promises';
 import { Router } from 'express';
 import { ApiError, asyncRoute } from '../lib/errors.ts';
-import { CATEGORIES, body, clipId, invalid, oneOf, sourceKeyInput, text, trimPoints, wallet } from '../lib/validate.ts';
+import { body, clipId, invalid, sourceKeyInput, trimPoints } from '../lib/validate.ts';
 import { isOwner, ownedByAnother, presentClip } from '../clips/view.ts';
 import { DAY_MS } from '../clips/retention.ts';
 import { lock } from '../db/index.ts';
@@ -59,47 +59,14 @@ export default function clipRoutes({ db, storage, config, clock, logger, limiter
     if (clip.status !== 'awaiting_upload') throw alreadySubmitted();
     const size = await checkStoredObject(clip);
     // No title or category: the models name the clip. No wallet: that is asked
-    // for when a bounty is claimed. So it is never a demo clip.
+    // for when a bounty is claimed.
     const started = await start(clip, size, await hashIp(req.ip), {
-      title: null, titleSource: null, category: null, location: null, walletAddress: null, demo: false,
       userId, trimStart: trim.start, trimEnd: trim.end, declaredSourceKey,
       temporary: Boolean(req.user?.isTemporary),
     });
     pipeline.kick();
     await send(req, res, 202, started);
   }));
-
-  // The old website's way in. It goes when that website does.
-  router.post('/clips/:id/process', limiter('process', { perHour: 30 }), asyncRoute(async (req, res) => {
-    const id = clipId(req.params.id);
-    const input = body(req);
-    const details = {
-      title: text(input.title, 'title', { max: 120, required: true }),
-      category: oneOf(input.category, 'category', CATEGORIES),
-      location: text(input.location, 'location', { max: 120 }),
-      walletAddress: readWallet(input.walletAddress),
-    };
-    if (input.rightsConfirmed !== true) throw invalid('Confirm that you have the rights to this clip.');
-
-    const clip = await loadClip(id);
-    // The old website sends no sign-in, so only a different account is refused.
-    if (req.userId && ownedByAnother(clip, req.userId)) throw noClip();
-    if (clip.status !== 'awaiting_upload') throw alreadySubmitted();
-    const size = await checkStoredObject(clip);
-    const started = await start(clip, size, await hashIp(req.ip), {
-      ...details, titleSource: 'owner', demo: details.walletAddress === null,
-      userId: clip.user_id, trimStart: null, trimEnd: null, declaredSourceKey: null,
-    });
-    pipeline.kick();
-    await send(req, res, 202, started);
-  }));
-
-  // Demo mode has to be asked for with an explicit null, so that a client bug
-  // cannot quietly turn a paid submission into a demo.
-  function readWallet(value) {
-    if (value === undefined) throw invalid('walletAddress is required. Send null to try a clip without a wallet.');
-    return value === null ? null : wallet(value);
-  }
 
   // The size in POST /uploads was only a claim. This is the real one.
   async function checkStoredObject(clip) {
@@ -122,15 +89,13 @@ export default function clipRoutes({ db, storage, config, clock, logger, limiter
       const { rows: [counts] } = await tx.query(
         `SELECT COUNT(*)::bigint AS total,
                 COUNT(*) FILTER (WHERE ip_hash = $2)::bigint AS ip,
-                COUNT(*) FILTER (WHERE wallet_address = $3)::bigint AS wallet,
-                COUNT(*) FILTER (WHERE user_id = $4)::bigint AS account
+                COUNT(*) FILTER (WHERE user_id = $3)::bigint AS account
          FROM clips WHERE status <> 'awaiting_upload' AND created_at > $1`,
-        [new Date(now.getTime() - DAY_MS), ipHash, fields.walletAddress, fields.userId],
+        [new Date(now.getTime() - DAY_MS), ipHash, fields.userId],
       );
       const limitReached = (message) => new ApiError(429, 'daily_limit_reached', message);
       if (counts.total >= limits.clipsPerDayTotal) throw limitReached('Clipchain has scored its maximum number of clips for today. Please try again tomorrow.');
       if (counts.ip >= limits.clipsPerIpPerDay) throw limitReached(`You can submit ${limits.clipsPerIpPerDay} clips a day. Please try again tomorrow.`);
-      if (fields.walletAddress && counts.wallet >= limits.clipsPerWalletPerDay) throw limitReached(`A wallet can submit ${limits.clipsPerWalletPerDay} clips a day. Please try again tomorrow.`);
       if (fields.userId && counts.account >= limits.clipsPerWalletPerDay) throw limitReached(`An account can submit ${limits.clipsPerWalletPerDay} clips a day. Please try again tomorrow.`);
       // Before signing in (plan 9.9): one clip per browser, and a few per
       // network address a day, so new temporary accounts are not a way round.
@@ -150,19 +115,17 @@ export default function clipRoutes({ db, storage, config, clock, logger, limiter
       // The job is added in the same transaction, so a clip is never left
       // processing with nothing to process it.
       const { rows } = await tx.query(
-        `UPDATE clips SET status = 'processing', title = $2, title_source = $3, category = $4, location = $5,
-           wallet_address = $6, demo = $7, size_bytes = $8, ip_hash = $9, created_at = $10, delete_after = $11,
-           user_id = $12, trim_start = $13, trim_end = $14, consented_at = $10, declared_source_key = $15
+        `UPDATE clips SET status = 'processing', size_bytes = $2, ip_hash = $3, created_at = $4, delete_after = $5,
+           user_id = $6, trim_start = $7, trim_end = $8, consented_at = $4, declared_source_key = $9
          WHERE id = $1 AND status = 'awaiting_upload' RETURNING *`,
-        [clip.id, fields.title, fields.titleSource, fields.category, fields.location,
-          fields.walletAddress, fields.demo, size, ipHash, now, new Date(now.getTime() + limits.retentionDays * DAY_MS),
+        [clip.id, size, ipHash, now, new Date(now.getTime() + limits.retentionDays * DAY_MS),
           fields.userId, fields.trimStart, fields.trimEnd, fields.declaredSourceKey],
       );
       if (!rows.length) throw alreadySubmitted();
       await pipeline.enqueue(clip.id, tx);
       return rows[0];
     });
-    // A multipart upload left open (the single PUT was used) is of no use now.
+    // The file is in place, so an upload still listed as open is of no use now.
     if (started.upload_id) {
       try {
         await storage.abortMultipart(started.storage_key, started.upload_id);

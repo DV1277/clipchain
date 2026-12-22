@@ -308,9 +308,14 @@ test('deleting a clip while it is being scored stops it', async (t) => {
   assert.deepEqual([row.status, row.score_x10, row.receipt, row.title], ['error', null, null, null]);
 });
 
-test('the old claim flow still works beside accounts', async (t) => {
+test('a clip sent in earlier with a wallet is claimed after that wallet signs in', async (t) => {
   const h = await harness(t);
   const wallet = newWallet();
+  const address = wallet.publicKey.toBase58();
   const clip = await h.submit({ n: 'legacy' }, wallet);
-  assert.equal((await h.claim(clip.id, wallet)).body.claim.status, 'confirmed');
+  const client = h.browser();
+  assert.equal(code(await claim(client, clip.id, address).expect(401)), 'not_signed_in');
+  await h.signInWallet(client, wallet);
+  assert.equal((await claim(client, clip.id, address).expect(200)).body.claim.status, 'confirmed');
+  assert.equal(h.driver.landed[0].recipient, address);
 });
