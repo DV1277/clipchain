@@ -58,4 +58,4 @@ async function findDuplicate(db, { clipId, sha256, hashes }, matcher) {
   return (await findExact(db, clipId, sha256)) || findNear(db, clipId, hashes, matcher);
 }
 
-module.exports = { findDuplicate };
+module.exports = { findDuplicate, findExact };

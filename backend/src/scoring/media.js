@@ -33,12 +33,27 @@ function run(binary, args, { timeoutMs, encoding = 'utf8', maxBuffer = 16 * 1024
 }
 
 // One conversion at a time, so two large clips cannot use up the server's
-// memory together. The time limit starts when a conversion does, not while it waits.
-let last = Promise.resolve();
-function ffmpeg(args, options) {
-  const job = last.then(() => run(ffmpegPath, ['-hide_banner', '-nostdin', '-v', 'error', '-filter_threads', THREADS, ...args], options));
-  last = job.catch(() => {});
-  return job;
+// memory together. The time limit starts when a conversion does, not while it
+// waits. `first: true` jobs skip the line: the models wait for their copy, while
+// the fingerprint runs alongside them and can wait.
+const waiting = [];
+let busy = false;
+function next() {
+  if (busy || !waiting.length) return;
+  busy = true;
+  const job = waiting.shift();
+  run(ffmpegPath, ['-hide_banner', '-nostdin', '-v', 'error', '-filter_threads', THREADS, ...job.args], job.options)
+    .then(job.resolve, job.reject)
+    .finally(() => { busy = false; next(); });
+}
+function ffmpeg(args, { first = false, ...options }) {
+  return new Promise((resolve, reject) => {
+    const job = { args, options, first, resolve, reject };
+    // A first job goes behind the other first jobs and ahead of the rest.
+    const at = first ? waiting.findIndex((j) => !j.first) : -1;
+    waiting.splice(at === -1 ? waiting.length : at, 0, job);
+    next();
+  });
 }
 const ffprobe = (args, options) => run(ffprobePath, ['-v', 'error', ...args], options);
 

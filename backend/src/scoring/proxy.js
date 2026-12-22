@@ -30,15 +30,39 @@ function proxySize(width, height) {
   };
 }
 
+// The website makes this copy itself before uploading, which is much faster on a
+// phone than here. Such a file only needs its metadata removed. Anything else,
+// including a file that merely claims to be such a copy, is converted in full.
+function isReadyCopy(info, bytes) {
+  const size = proxySize(info.width, info.height);
+  return info.videoCodec === 'h264' && info.pixelFormat === 'yuv420p' && !info.rotation && info.squarePixels
+    && info.width === size.canvasWidth && info.height === size.canvasHeight
+    && info.width === size.width && info.height === size.height
+    && info.frameRate > 0 && info.frameRate <= 30.5
+    && info.durationSeconds <= MAX_PROXY_SECONDS && bytes <= MAX_PROXY_BYTES;
+}
+
+// Removes metadata without re-encoding the picture. The sound is re-encoded,
+// which is cheap and gives the models the same sound format as a full conversion.
+const cleanArgs = [
+  '-map', '0:V:0', '-map', '0:a:0?', '-sn', '-dn',
+  '-map_metadata', '-1', '-map_metadata:s', '-1', '-map_chapters', '-1', '-fflags', '+bitexact',
+  '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-ar', '44100',
+];
+
 // Makes the copy that both models see. Returns base64 so that no public URL is
 // needed. Metadata (location, device, title) is removed so it can neither leak
 // nor influence a model.
-async function makeProxy(filePath, { width, height }) {
+async function makeProxy(filePath, info) {
+  const { width, height } = info;
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipchain-proxy-'));
   const outPath = path.join(dir, 'proxy.mp4');
   try {
     const size = proxySize(width, height);
-    await ffmpeg([
+    const ready = isReadyCopy(info, (await fs.stat(filePath)).size);
+    await ffmpeg(ready ? [
+      ...inputArgs(filePath), ...cleanArgs, '-movflags', '+faststart', '-y', outPath,
+    ] : [
       ...threads, ...inputArgs(filePath),
       '-t', String(MAX_PROXY_SECONDS),
       '-map', '0:V:0', '-map', '0:a:0?', '-sn', '-dn',
@@ -48,13 +72,13 @@ async function makeProxy(filePath, { width, height }) {
       '-c:v', 'libx264', ...threads, '-preset', 'veryfast', '-crf', '26', '-maxrate', '1500k', '-bufsize', '3000k',
       '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-ar', '44100',
       '-movflags', '+faststart', '-y', outPath,
-    ], { timeoutMs: 6 * 60_000 });
+    ], { timeoutMs: ready ? 60_000 : 6 * 60_000, first: true });
     const data = await fs.readFile(outPath);
     if (data.length > MAX_PROXY_BYTES) throw new Error(`the normalised copy is too large (${data.length} bytes)`);
-    return { base64: data.toString('base64'), mimeType: 'video/mp4', bytes: data.length, ...size };
+    return { base64: data.toString('base64'), mimeType: 'video/mp4', bytes: data.length, converted: !ready, ...size };
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
 }
 
-module.exports = { makeProxy, proxySize };
+module.exports = { makeProxy, proxySize, isReadyCopy, MAX_PROXY_BYTES };

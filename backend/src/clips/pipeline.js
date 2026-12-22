@@ -3,7 +3,7 @@ const path = require('path');
 const { randomUUID } = require('crypto');
 const { lock } = require('../db');
 const { payoutFor } = require('./bounty');
-const { findDuplicate } = require('./duplicates');
+const { findDuplicate, findExact } = require('./duplicates');
 const { STAGE_NAMES } = require('./view');
 
 const CONCURRENCY = 2;
@@ -110,40 +110,51 @@ function createPipeline({ db, storage, analyzer, config, clock, logger }) {
     await stages.set('storage', 'done');
 
     await stages.set('fingerprint', 'running');
-    const print = await fingerprint(clip, filePath);
-    await stages.set('fingerprint', 'done');
-
+    const sha256 = await checkFile(clip, filePath);
+    // An exact copy is caught here, before any AI is paid for.
     if (!clip.demo) {
-      const duplicate = await findDuplicate(db, print, matcher());
+      const duplicate = await findExact(db, clip.id, sha256);
       if (duplicate) throw duplicateRejection(duplicate);
     }
 
-    const result = await withTimeout(
-      analyzer.analyzeClip({
-        filePath,
-        declaredCategory: clip.category,
-        onStage: (stage, state) => stages.set(stage, state),
-      }),
-      ANALYSIS_TIMEOUT_MS,
-      'analysis timed out',
-    );
+    // The models are the slow part, so the fingerprint is taken while they
+    // work. Near copies are caught when the result is saved, which costs their
+    // AI call but no waiting for anyone else. Both settle before the file is
+    // deleted.
+    const [analysis, hashes] = await Promise.allSettled([
+      withTimeout(
+        analyzer.analyzeClip({
+          filePath,
+          declaredCategory: clip.category,
+          onStage: (stage, state) => stages.set(stage, state),
+        }),
+        ANALYSIS_TIMEOUT_MS,
+        'analysis timed out',
+      ),
+      frameHashes(clip, filePath, stages),
+    ]);
+    if (hashes.status === 'rejected') throw hashes.reason;
+    if (analysis.status === 'rejected') throw analysis.reason;
     await stages.finish(false);
-    await saveResult(clip, print, result);
+    await saveResult(clip, { clipId: clip.id, sha256, hashes: hashes.value }, analysis.value);
   }
 
-  async function fingerprint(clip, filePath) {
+  async function checkFile(clip, filePath) {
     const info = await analyzer.probe(filePath);
     // Containers can round a 60 second clip up by a frame or two.
     if (!(info.durationSeconds <= limits.maxClipSeconds + 0.5)) {
       throw new Rejection('unscorable', `Clips must be ${limits.maxClipSeconds} seconds or shorter.`);
     }
     const sha256 = await analyzer.sha256File(filePath);
+    await db.query('UPDATE clips SET duration_seconds = $2, sha256 = $3 WHERE id = $1', [clip.id, info.durationSeconds, sha256]);
+    return sha256;
+  }
+
+  async function frameHashes(clip, filePath, stages) {
     const hashes = await analyzer.frameHashes(filePath);
-    await db.query(
-      'UPDATE clips SET duration_seconds = $2, sha256 = $3, frame_hashes = $4::jsonb WHERE id = $1',
-      [clip.id, info.durationSeconds, sha256, JSON.stringify(hashes)],
-    );
-    return { clipId: clip.id, sha256, hashes };
+    await db.query('UPDATE clips SET frame_hashes = $2::jsonb WHERE id = $1', [clip.id, JSON.stringify(hashes)]);
+    await stages.set('fingerprint', 'done');
+    return hashes;
   }
 
   // ---- saving -------------------------------------------------------------------
