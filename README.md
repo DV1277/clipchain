@@ -36,7 +36,7 @@ flowchart LR
 
 ## Quick start
 
-You need Node.js 22 or newer, a [Gemini API key](https://aistudio.google.com/apikey) and a [TwelveLabs](https://www.twelvelabs.io) API key. The database is embedded and clips are stored on your disk, so there is nothing else to set up.
+You need Node.js 22.18 or newer, a [Gemini API key](https://aistudio.google.com/apikey) and a [TwelveLabs](https://www.twelvelabs.io) API key. The database is embedded and clips are stored on your disk, so there is nothing else to set up.
 
 ```bash
 git clone https://github.com/DV1277/clipchain.git

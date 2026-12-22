@@ -5,7 +5,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD } = require('../backend/src/scoring/fingerprint');
+const { sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD } = require('../backend/src/scoring/fingerprint.ts');
 const { ffmpeg, ENCODE, CLEAN } = require('./lib/media');
 const { writeFileSafely } = require('./lib/csv');
 const { PATHS, readManifest, clipPath, selectRows, flags, main } = require('./lib/common');

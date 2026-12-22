@@ -1,8 +1,8 @@
-const fs = require('fs');
-const path = require('path');
-const { randomUUID } = require('crypto');
-const { pipeline } = require('stream/promises');
-const { limitBytes } = require('./limit');
+import fs from 'fs';
+import path from 'path';
+import { randomUUID } from 'crypto';
+import { pipeline } from 'stream/promises';
+import { limitBytes } from './limit.ts';
 
 const KEY_PATTERN = /^clips\/[0-9a-f-]{36}\.(mp4|mov|webm)$/;
 
@@ -62,4 +62,4 @@ function createLocalStorage({ localObjectsDir, publicApiUrl }) {
   };
 }
 
-module.exports = { createLocalStorage };
+export { createLocalStorage };

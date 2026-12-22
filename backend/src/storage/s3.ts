@@ -1,10 +1,8 @@
-const fs = require('fs');
-const { pipeline } = require('stream/promises');
-const {
-  S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, DeleteObjectCommand,
-} = require('@aws-sdk/client-s3');
-const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
-const { limitBytes } = require('./limit');
+import fs from 'fs';
+import { pipeline } from 'stream/promises';
+import { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { limitBytes } from './limit.ts';
 
 const UPLOAD_URL_SECONDS = 10 * 60;
 const VIEW_URL_SECONDS = 5 * 60;
@@ -60,7 +58,7 @@ function createS3Storage({ endpoint, region, bucket, accessKeyId, secretAccessKe
 
     async downloadTo(key, filePath, maxBytes) {
       const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-      await pipeline(result.Body, limitBytes(maxBytes), fs.createWriteStream(filePath));
+      await pipeline(result.Body as NodeJS.ReadableStream, limitBytes(maxBytes), fs.createWriteStream(filePath));
     },
 
     async delete(key) {
@@ -69,4 +67,4 @@ function createS3Storage({ endpoint, region, bucket, accessKeyId, secretAccessKe
   };
 }
 
-module.exports = { createS3Storage };
+export { createS3Storage };

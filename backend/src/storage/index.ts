@@ -1,5 +1,5 @@
-const { createS3Storage } = require('./s3');
-const { createLocalStorage } = require('./local');
+import { createS3Storage } from './s3.ts';
+import { createLocalStorage } from './local.ts';
 
 // Both drivers share one interface:
 //   presignPut({ clipId, key, contentType, size }) -> { url, method, headers }
@@ -11,4 +11,4 @@ function getStorage(config) {
   return config.s3.bucket ? createS3Storage(config.s3) : createLocalStorage(config);
 }
 
-module.exports = { getStorage };
+export { getStorage };

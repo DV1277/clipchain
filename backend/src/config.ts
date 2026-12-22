@@ -1,4 +1,7 @@
-require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+import path from 'path';
+import dotenv from 'dotenv';
+
+dotenv.config({ path: path.join(import.meta.dirname, '../.env'), quiet: true });
 
 const int = (name, fallback) => {
   const raw = process.env[name];
@@ -18,7 +21,7 @@ const config = {
   // Postgres in production. Without DATABASE_URL an embedded PGlite database is
   // stored in backend/data so the app runs with no setup.
   databaseUrl: str('DATABASE_URL'),
-  pgliteDir: str('PGLITE_DIR', require('path').join(__dirname, '../data/pglite')),
+  pgliteDir: str('PGLITE_DIR', path.join(import.meta.dirname, '../data/pglite')),
 
   // Any S3-compatible bucket (Cloudflare R2 in production). Without S3_BUCKET
   // files are stored on local disk in backend/data/objects.
@@ -29,8 +32,8 @@ const config = {
     accessKeyId: str('S3_ACCESS_KEY_ID'),
     secretAccessKey: str('S3_SECRET_ACCESS_KEY'),
   },
-  localObjectsDir: require('path').join(__dirname, '../data/objects'),
-  tmpDir: require('path').join(__dirname, '../tmp'),
+  localObjectsDir: path.join(import.meta.dirname, '../data/objects'),
+  tmpDir: path.join(import.meta.dirname, '../tmp'),
 
   geminiApiKey: str('GEMINI_API_KEY'),
   // Measured 16 Dec 2026: gemini-3.8-flash returned 503 or timed out on most video
@@ -56,6 +59,11 @@ const config = {
     dailyCapLamports: int('BOUNTY_DAILY_CAP_LAMPORTS', 1_000_000_000),
   },
 
+  // inline: the API also scores clips. separate: run `npm run worker` as its
+  // own process, so the process that opens untrusted videos never holds the
+  // payout key. The embedded database allows one process, so it needs inline.
+  scoringWorker: str('SCORING_WORKER', 'inline'),
+
   limits: {
     maxClipBytes: int('MAX_CLIP_BYTES', 100 * 1024 * 1024),
     maxClipSeconds: int('MAX_CLIP_SECONDS', 60),
@@ -66,8 +74,12 @@ const config = {
   },
 };
 
+if (!['inline', 'separate'].includes(config.scoringWorker)) {
+  throw new Error(`SCORING_WORKER must be inline or separate, got "${config.scoringWorker}"`);
+}
+
 if (!['devnet', 'localnet'].includes(config.solana.cluster)) {
   throw new Error('Clipchain only pays on devnet or localnet. Mainnet is not supported.');
 }
 
-module.exports = config;
+export default config;

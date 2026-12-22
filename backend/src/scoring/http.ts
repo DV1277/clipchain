@@ -1,4 +1,4 @@
-const { setTimeout: sleep } = require('timers/promises');
+import { setTimeout as sleep } from 'timers/promises';
 
 const TOTAL_TIMEOUT_MS = 120_000; // for one model, all attempts included
 const RETRY_WAITS_MS = [2_000, 6_000, 15_000];
@@ -52,4 +52,4 @@ async function postJson({ provider, url, headers, body, secret, totalTimeoutMs =
   }
 }
 
-module.exports = { postJson, TOTAL_TIMEOUT_MS };
+export { postJson, TOTAL_TIMEOUT_MS };

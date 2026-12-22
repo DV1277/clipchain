@@ -74,7 +74,7 @@ See [why the signature is saved first](ARCHITECTURE.md#claims-and-why-the-signat
 - Every field is validated and responses are JSON only.
 - Payouts are refused if the Solana RPC server is on mainnet.
 
-**Not covered:** ffmpeg reads untrusted files on the same machine as the API, without a sandbox. Keep it up to date.
+**Not covered:** by default ffmpeg reads untrusted files in the same process as the API, without a sandbox. Running the scoring worker separately (`SCORING_WORKER=separate`, see [DEPLOY.md](DEPLOY.md)) keeps the payout key out of that process. Keep ffmpeg up to date either way.
 
 ## Reporting a problem
 

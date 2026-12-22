@@ -1,4 +1,4 @@
-const { CLASSES, CATEGORIES, EXAMPLES } = require('./baselines');
+import { CLASSES, CATEGORIES, EXAMPLES } from './baselines.ts';
 
 const AUTHENTICITY = ['original', 'screen_recording', 'edited_or_synthetic'];
 
@@ -84,4 +84,4 @@ function parseAnswer(text, { provider, model }) {
   };
 }
 
-module.exports = { PROMPT, ANSWER_SCHEMA, parseAnswer };
+export { PROMPT, ANSWER_SCHEMA, parseAnswer };

@@ -1,4 +1,4 @@
-const { Transform } = require('stream');
+import { Transform } from 'stream';
 
 // Aborts a stream once it passes maxBytes, whatever its headers claimed.
 function limitBytes(maxBytes) {
@@ -12,4 +12,4 @@ function limitBytes(maxBytes) {
   });
 }
 
-module.exports = { limitBytes };
+export { limitBytes };

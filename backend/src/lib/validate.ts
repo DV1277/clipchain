@@ -1,6 +1,6 @@
-const bs58 = require('bs58').default || require('bs58');
-const { PublicKey } = require('@solana/web3.js');
-const { ApiError } = require('./errors');
+import bs58 from 'bs58';
+import { PublicKey } from '@solana/web3.js';
+import { ApiError } from './errors.ts';
 
 const CATEGORIES = ['Natural Event', 'Weather', 'Wildlife', 'Astronomical', 'Sports', 'Other'];
 const EXTENSIONS = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
@@ -56,4 +56,4 @@ function body(req) {
   return value;
 }
 
-module.exports = { CATEGORIES, EXTENSIONS, invalid, clipId, text, oneOf, wallet, signatureBytes, body };
+export { CATEGORIES, EXTENSIONS, invalid, clipId, text, oneOf, wallet, signatureBytes, body };

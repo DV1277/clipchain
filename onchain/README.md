@@ -77,7 +77,7 @@ cp target/idl/clipchain_bounty.json ../backend/src/payout/idl.json   # after any
 From `backend/`, the driver against a real local validator (skipped, with a message, if `solana-test-validator` is missing or the program is not built):
 
 ```sh
-node --test test/payout-program.test.js test/payout-program.integration.test.js
+node --test test/payout-program.test.ts test/payout-program.integration.test.ts
 ```
 
 ## Deploy to devnet
@@ -99,6 +99,6 @@ node onchain/scripts/setup-devnet.js   # config, then 0.05 SOL to the oracle and
 node onchain/scripts/status.js         # config, balances, recent claims
 ```
 
-`setup-devnet.js` takes its values from `backend/src/config.js` and is safe to run again. Run it after changing any `BOUNTY_*` setting: the backend refuses to pay when its amount differs from the program's. Options: `--vault-sol`, `--oracle-sol`, `--funder admin|treasury`, `--url`.
+`setup-devnet.js` takes its values from `backend/src/config.ts` and is safe to run again. Run it after changing any `BOUNTY_*` setting: the backend refuses to pay when its amount differs from the program's. Options: `--vault-sol`, `--oracle-sol`, `--funder admin|treasury`, `--url`.
 
 Then start the backend with `PAYOUT_MODE=program`, `BOUNTY_PROGRAM_ID` and `ORACLE_SECRET_KEY`.

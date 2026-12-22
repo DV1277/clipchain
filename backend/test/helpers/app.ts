@@ -1,15 +1,15 @@
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { createHash, randomBytes } = require('crypto');
-const bs58 = require('bs58').default || require('bs58');
-const nacl = require('tweetnacl');
-const request = require('supertest');
-const { Keypair } = require('@solana/web3.js');
-const { openDatabase } = require('../../src/db');
-const { migrate } = require('../../src/db/migrate');
-const { createLocalStorage } = require('../../src/storage/local');
-const { createApp } = require('../../src/app');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { createHash, randomBytes } from 'crypto';
+import bs58 from 'bs58';
+import nacl from 'tweetnacl';
+import request from 'supertest';
+import { Keypair } from '@solana/web3.js';
+import { openDatabase } from '../../src/db/index.ts';
+import { migrate } from '../../src/db/migrate.ts';
+import { createLocalStorage } from '../../src/storage/local.ts';
+import { createApp } from '../../src/app.ts';
 
 const testConfig = (root) => ({
   env: 'test',
@@ -88,7 +88,7 @@ function fakeDriver() {
   return driver;
 }
 
-async function createHarness({ rateLimits = false, tweak } = {}) {
+async function createHarness({ rateLimits = false, tweak = null, work = true }: { rateLimits?: boolean; tweak?: (config: any) => void; work?: boolean } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'clipchain-test-'));
   const config = testConfig(root);
   if (tweak) tweak(config);
@@ -100,11 +100,14 @@ async function createHarness({ rateLimits = false, tweak } = {}) {
   const time = { offset: 0 };
   const clock = () => new Date(Date.now() + time.offset);
   const build = () => createApp({
-    config, db, storage, analyzer, payoutDriver: driver, clock, rateLimits, logger: { error() {} }, claimOptions: { confirmWaitMs: 60, pollMs: 5 },
+    config, db, storage, analyzer, payoutDriver: driver, clock, rateLimits, logger: { error() {} }, claimOptions: { confirmWaitMs: 60, pollMs: 5 }, pipelineOptions: { pollMs: 0, work },
   });
   const h = {
-    root, config, db, storage, analyzer, driver, app: build(),
-    restart() { h.app = build(); },
+    root, config, db, storage, analyzer, driver, clock, app: build(),
+    restart() {
+      h.services().pipeline.stop(0);
+      h.app = build();
+    },
     advance(ms) { time.offset += ms; },
     api: () => request(h.app),
     services: () => h.app.locals.services,
@@ -137,6 +140,7 @@ async function createHarness({ rateLimits = false, tweak } = {}) {
     },
     async close() {
       await h.services().pipeline.idle();
+      await h.services().pipeline.stop();
       await db.close();
       fs.rmSync(root, { recursive: true, force: true });
     },
@@ -148,4 +152,4 @@ const newWallet = () => Keypair.generate();
 let counter = 0;
 const unique = (spec = {}) => ({ n: counter++, ...spec });
 
-module.exports = { createHarness, newWallet, unique };
+export { createHarness, newWallet, unique };

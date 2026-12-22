@@ -16,8 +16,8 @@ Thanks for looking. This is a small project run by one student, so replies may t
 
 ## Ground rules
 
-- Settings live in `backend/src/config.js`. If you add one, add it to `backend/.env.example` too.
-- The bounty formula exists twice, in `backend/src/payout/formula.js` and in the Anchor program. Change both or neither.
+- Settings live in `backend/src/config.ts`. If you add one, add it to `backend/.env.example` too.
+- The bounty formula exists twice, in `backend/src/payout/formula.ts` and in the Anchor program. Change both or neither.
 - Never commit keys, `.env` files or other people's clips.
 - Do not document something as working until it works.
 

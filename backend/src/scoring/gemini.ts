@@ -1,6 +1,6 @@
-const config = require('../config');
-const { postJson, TOTAL_TIMEOUT_MS } = require('./http');
-const { PROMPT, ANSWER_SCHEMA, parseAnswer } = require('./prompt');
+import config from '../config.ts';
+import { postJson, TOTAL_TIMEOUT_MS } from './http.ts';
+import { PROMPT, ANSWER_SCHEMA, parseAnswer } from './prompt.ts';
 
 const PROVIDER = 'gemini';
 
@@ -60,4 +60,4 @@ async function askGemini(proxy, { post = postJson, models = [config.geminiModel,
   throw new Error(problems.join('; '));
 }
 
-module.exports = { askGemini, buildRequest, readReply };
+export { askGemini, buildRequest, readReply };

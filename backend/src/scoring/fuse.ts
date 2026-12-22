@@ -1,4 +1,4 @@
-const { CLASSES, classIndex, baselineFor, placeInClass, asScore } = require('./baselines');
+import { CLASSES, classIndex, baselineFor, placeInClass, asScore } from './baselines.ts';
 
 const SCORING_VERSION = '2.0';
 const NAMES = { gemini: 'Gemini', twelvelabs: 'TwelveLabs' };
@@ -139,4 +139,4 @@ function scoreAdjacent(answers, step) {
   return scoreX10;
 }
 
-module.exports = { fuse, SCORING_VERSION };
+export { fuse, SCORING_VERSION };

@@ -1,4 +1,4 @@
-const { LAMPORTS_PER_SOL } = require('../payout/formula');
+import { LAMPORTS_PER_SOL } from '../payout/formula.ts';
 
 const STAGE_NAMES = ['storage', 'fingerprint', 'twelvelabs', 'gemini', 'scoring'];
 const initialStages = () => Object.fromEntries(STAGE_NAMES.map((name) => [name, 'pending']));
@@ -57,4 +57,4 @@ function clipView(clip, claim, cluster) {
 const isPayable = (clip) => clip.status === 'scored' && !clip.demo
   && Boolean(clip.wallet_address) && Boolean(clip.sha256) && Number(clip.payout_lamports) > 0;
 
-module.exports = { clipView, claimView, isPayable, initialStages, STAGE_NAMES };
+export { clipView, claimView, isPayable, initialStages, STAGE_NAMES };

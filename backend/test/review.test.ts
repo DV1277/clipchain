@@ -1,7 +1,8 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { createHarness, newWallet, unique } = require('./helpers/app');
-const { createReview } = require('../src/clips/review');
+import fs from 'fs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHarness, newWallet, unique } from './helpers/app.ts';
+import { createReview } from '../src/clips/review.ts';
 
 async function withReview(t, spec = {}) {
   const h = await createHarness();
@@ -20,7 +21,7 @@ test('list and show give the reviewer the open clip and its video', async (t) =>
   assert.deepEqual((await review.list()).map((row) => row.id), [clip.id]);
   const { clip: shown, video } = await review.show(clip.id);
   assert.equal(shown.receipt.agreement, 'conflict');
-  assert.ok(require('fs').existsSync(video.path));
+  assert.ok(fs.existsSync(video.path));
 });
 
 test('approve sets the score and says a person did it, then the owner claims', async (t) => {

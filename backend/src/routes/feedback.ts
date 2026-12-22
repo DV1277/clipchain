@@ -1,9 +1,9 @@
-const { Router } = require('express');
-const { randomUUID } = require('crypto');
-const { ApiError, asyncRoute } = require('../lib/errors');
-const { body, clipId, oneOf, text } = require('../lib/validate');
+import { Router } from 'express';
+import { randomUUID } from 'crypto';
+import { ApiError, asyncRoute } from '../lib/errors.ts';
+import { body, clipId, oneOf, text } from '../lib/validate.ts';
 
-module.exports = function feedbackRoutes({ db, clock, limiter }) {
+export default function feedbackRoutes({ db, clock, limiter }) {
   const router = Router();
 
   router.post('/feedback', limiter('feedback', { perHour: 20 }), asyncRoute(async (req, res) => {

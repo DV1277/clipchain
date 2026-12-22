@@ -1,5 +1,5 @@
-const { createHmac, randomBytes } = require('crypto');
-const { ipKeyGenerator } = require('express-rate-limit');
+import { createHmac, randomBytes } from 'crypto';
+import { ipKeyGenerator } from 'express-rate-limit';
 
 // Render puts Cloudflare and its own load balancer in front of the app. Naming
 // the trusted networks, instead of counting hops, finds the real client however
@@ -33,4 +33,4 @@ function createIpHasher(db) {
   };
 }
 
-module.exports = { TRUSTED_PROXIES, createIpHasher };
+export { TRUSTED_PROXIES, createIpHasher };

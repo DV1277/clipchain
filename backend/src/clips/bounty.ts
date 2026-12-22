@@ -1,4 +1,4 @@
-const { bountyLamports, LAMPORTS_PER_SOL } = require('../payout/formula');
+import { bountyLamports, LAMPORTS_PER_SOL } from '../payout/formula.ts';
 
 // What a scored clip earns, with a sentence that explains it. Used for scores
 // set by the models and for scores set by a person.
@@ -14,4 +14,4 @@ function payoutFor({ demo, scoreX10 }, bounty) {
   return { lamports, reason: `This score earns ${sol} SOL.` };
 }
 
-module.exports = { payoutFor };
+export { payoutFor };

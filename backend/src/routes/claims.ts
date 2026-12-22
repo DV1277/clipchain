@@ -1,9 +1,9 @@
-const { Router } = require('express');
-const { asyncRoute } = require('../lib/errors');
-const { body, clipId, invalid, signatureBytes, wallet } = require('../lib/validate');
-const { claimView } = require('../clips/view');
+import { Router } from 'express';
+import { asyncRoute } from '../lib/errors.ts';
+import { body, clipId, invalid, signatureBytes, wallet } from '../lib/validate.ts';
+import { claimView } from '../clips/view.ts';
 
-module.exports = function claimRoutes({ claims, config, limiter }) {
+export default function claimRoutes({ claims, config, limiter }) {
   const router = Router();
 
   router.post('/claims/challenge', limiter('challenge', { perHour: 60 }), asyncRoute(async (req, res) => {

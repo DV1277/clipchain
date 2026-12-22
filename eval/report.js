@@ -3,7 +3,7 @@
 //   node eval/report.js
 // Exits with 2 if a target is missed, so a script can notice.
 const fs = require('fs');
-const config = require('../backend/src/config');
+const config = require('../backend/src/config.ts').default;
 const { writeFileSafely } = require('./lib/csv');
 const { PATHS, readManifest, readLabels, main } = require('./lib/common');
 const { readAllRuns, scoringFingerprint } = require('./lib/runs');

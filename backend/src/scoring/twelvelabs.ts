@@ -1,6 +1,6 @@
-const config = require('../config');
-const { postJson } = require('./http');
-const { PROMPT, ANSWER_SCHEMA, parseAnswer } = require('./prompt');
+import config from '../config.ts';
+import { postJson } from './http.ts';
+import { PROMPT, ANSWER_SCHEMA, parseAnswer } from './prompt.ts';
 
 const PROVIDER = 'twelvelabs';
 
@@ -35,4 +35,4 @@ async function askTwelveLabs(proxy) {
   return readReply(reply, config.twelvelabsModel);
 }
 
-module.exports = { askTwelveLabs, buildRequest, readReply };
+export { askTwelveLabs, buildRequest, readReply };

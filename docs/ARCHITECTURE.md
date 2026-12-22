@@ -3,14 +3,15 @@
 | Part | Folder | Technology |
 |---|---|---|
 | Website | `frontend/` | Next.js, TypeScript, Tailwind CSS |
-| API | `backend/` | Node.js 22+, Express 4 |
+| API | `backend/` | Node.js 22.18+ running TypeScript directly, Express 4 |
 | Database | `backend/src/db/` | Postgres, or embedded PGlite when `DATABASE_URL` is empty |
 | Clip storage | `backend/src/storage/` | Any S3-compatible bucket, or local disk when `S3_BUCKET` is empty |
 | Scoring | `backend/src/scoring/` | ffmpeg, Gemini, TwelveLabs |
 | Payouts | `backend/src/payout/` | Solana transfer, or the bounty program |
 | Bounty program | `onchain/` | Rust, Anchor. Deployed on devnet |
+| Shared rules | `shared/` | Rarity classes, bounty formula and API types, read by both the API and the website |
 
-The API is one process. It also runs the scoring queue (two clips at a time), settles payouts every 30 seconds and deletes expired clips every 6 hours.
+By default the API is one process. It scores clips from a job queue (two at a time), settles payouts every 30 seconds and deletes expired clips every 6 hours. With `SCORING_WORKER=separate` and a shared Postgres, scoring and deletion move to `npm run worker`, so the process that opens uploaded videos never holds the payout key.
 
 ## Clip lifecycle
 
@@ -35,7 +36,7 @@ stateDiagram-v2
 6. It downloads the clip and checks that it is a video of 60 seconds or less. An exact copy of an earlier clip is refused here, before any AI is used. Then it calls the AI models and, at the same time, fingerprints the clip. A near copy is refused when the result is saved, so it costs one AI call but is never paid. A copy made by the browser only has its metadata removed again; anything else is converted on the server, which takes about a minute instead of seconds. If the main Gemini model fails, a second Gemini model is tried before Gemini counts as unavailable.
 7. The website checks the clip every 2 seconds until it is finished.
 
-If the server restarts, unfinished clips continue. After three attempts a clip is marked as `error`.
+Jobs are rows in the `jobs` table. A worker takes one with `FOR UPDATE SKIP LOCKED` and holds it with a 90-second lease that it renews every 30 seconds. If a worker stops mid-clip, the lease runs out and any worker takes the job over. After three attempts a clip is marked as `error`.
 
 ## API
 
@@ -101,7 +102,7 @@ The program was deployed to devnet on 16 December 2026 as [`Bz9o6jYs6rkBYTSRDZdC
 
 The day before, the whole flow ran on a local Solana validator with the live AI models. Two public-domain NASA clips scored 8.1 and 6.9, the program paid each the exact amount, and a second claim was refused. That was a local test, not a devnet payout.
 
-The formula exists in both `backend/src/payout/formula.js` and the program. Before paying, the server compares the two amounts and refuses if they differ.
+The formula exists in both `backend/src/payout/formula.ts` and the program. Before paying, the server compares the two amounts and refuses if they differ.
 
 ## Duplicate rules
 

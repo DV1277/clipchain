@@ -1,10 +1,10 @@
-const { randomBytes, randomUUID } = require('crypto');
-const nacl = require('tweetnacl');
-const { PublicKey } = require('@solana/web3.js');
-const { ApiError } = require('../lib/errors');
-const { lock } = require('../db');
-const { isPayable } = require('../clips/view');
-const { LAMPORTS_PER_SOL } = require('./formula');
+import { randomBytes, randomUUID } from 'crypto';
+import nacl from 'tweetnacl';
+import { PublicKey } from '@solana/web3.js';
+import { ApiError } from '../lib/errors.ts';
+import { lock } from '../db/index.ts';
+import { isPayable } from '../clips/view.ts';
+import { LAMPORTS_PER_SOL } from './formula.ts';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -245,4 +245,4 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
   return { createChallenge, claim, settlePending };
 }
 
-module.exports = { createClaims };
+export { createClaims };

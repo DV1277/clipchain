@@ -1,10 +1,12 @@
-const { BorshAccountsCoder, BorshInstructionCoder } = require('@anchor-lang/core');
-const {
-  PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction,
-} = require('@solana/web3.js');
-const bs58 = require('bs58').default || require('bs58');
-const { bountyLamports } = require('./formula');
-const idl = require('./idl.json');
+import { BorshAccountsCoder, BorshInstructionCoder, type Idl } from '@anchor-lang/core';
+import { type Connection, type Keypair, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
+import bs58 from 'bs58';
+import { bountyLamports } from './formula.ts';
+import idlJson from './idl.json' with { type: 'json' };
+
+// The JSON's literal types are narrower than Anchor's Idl type, but it is the
+// file `anchor build` wrote for this program.
+const idl = idlJson as unknown as Idl;
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 
@@ -32,7 +34,7 @@ function programClient(programId) {
     const known = { ...fixed, ...addresses };
     return new TransactionInstruction({
       programId: id,
-      keys: spec.accounts.map((account) => ({
+      keys: spec.accounts.map((account: { name: string; signer?: boolean; writable?: boolean }) => ({
         pubkey: known[account.name],
         isSigner: Boolean(account.signer),
         isWritable: Boolean(account.writable),
@@ -63,7 +65,7 @@ function simulationError(err) {
 
 // Pays bounties through the on-chain program. The oracle signs and pays the fee
 // and the claim account's rent; the bounty itself comes from the vault.
-function createProgramDriver({ connection, oracle, programId }) {
+function createProgramDriver({ connection, oracle, programId }: { connection: Connection; oracle: Keypair; programId: PublicKey; config?: unknown }) {
   const client = programClient(programId);
 
   const balanceLamports = () => connection.getBalance(client.vaultAddress, 'confirmed');
@@ -141,4 +143,4 @@ function createProgramDriver({ connection, oracle, programId }) {
   return { mode: 'program', address: () => client.vaultAddress.toBase58(), balanceLamports, prepare, submit, status };
 }
 
-module.exports = { createProgramDriver, programClient };
+export { createProgramDriver, programClient };

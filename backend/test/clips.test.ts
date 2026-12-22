@@ -1,7 +1,8 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('fs');
-const { createHarness, newWallet, unique } = require('./helpers/app');
+import { Readable } from 'stream';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import { createHarness, newWallet, unique } from './helpers/app.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const code = (res) => res.body.error?.code;
@@ -180,7 +181,7 @@ test('oversized clips are rejected, declared or not', async (t) => {
 
   const id = await h.upload(unique());
   const { rows } = await h.db.query('SELECT storage_key FROM clips WHERE id = $1', [id]);
-  await h.storage.write(rows[0].storage_key, require('stream').Readable.from([Buffer.alloc(1001)]), 5000);
+  await h.storage.write(rows[0].storage_key, Readable.from([Buffer.alloc(1001)]), 5000);
   assert.equal(code(await h.process(id, newWallet()).expect(413)), 'clip_too_large');
   assert.equal(await h.storage.head(rows[0].storage_key), null);
   assert.equal(h.analyzer.calls, 0);

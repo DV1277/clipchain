@@ -1,14 +1,19 @@
 # Render Blueprint for the API. See docs/DEPLOY.md.
 # Render asks for every "sync: false" value when the Blueprint is first created.
-# Values left out here use the defaults in backend/src/config.js.
+# Values left out here use the defaults in backend/src/config.ts.
 services:
   - type: web
     name: clipchain-backend
     runtime: node
     plan: 0.5c-512mb # paid; the free plan sleeps after 15 minutes
-    rootDir: backend
-    buildCommand: npm ci
-    startCommand: npm start
+    # Runs from the repo root, not rootDir: the API imports ../shared, and Render
+    # does not promise that files outside rootDir exist at build or run time.
+    buildCommand: cd backend && npm ci
+    startCommand: cd backend && npm start
+    buildFilter:
+      paths:
+        - backend/**
+        - shared/**
     healthCheckPath: /api/health
     autoDeployTrigger: checksPass
     envVars:
@@ -75,3 +80,37 @@ services:
         value: "150"
       - key: CLIP_RETENTION_DAYS
         value: "30"
+
+  # Optional second process that scores clips, so the process that opens
+  # uploaded videos never holds the payout key. To use it, remove the # signs
+  # below and set SCORING_WORKER to separate on the API. See docs/DEPLOY.md.
+  # - type: worker
+  #   name: clipchain-worker
+  #   runtime: node
+  #   plan: 0.5c-512mb
+  #   buildCommand: cd backend && npm ci
+  #   startCommand: cd backend && npm run worker
+  #   buildFilter:
+  #     paths:
+  #       - backend/**
+  #       - shared/**
+  #   envVars:
+  #     - key: NODE_VERSION
+  #       value: "24"
+  #     - key: NODE_ENV
+  #       value: production
+  #     - key: DATABASE_URL
+  #       sync: false
+  #     - key: S3_ENDPOINT
+  #       sync: false
+  #     - key: S3_BUCKET
+  #       sync: false
+  #     - key: S3_ACCESS_KEY_ID
+  #       sync: false
+  #     - key: S3_SECRET_ACCESS_KEY
+  #       sync: false
+  #     - key: GEMINI_API_KEY
+  #       sync: false
+  #     - key: TWELVELABS_API_KEY
+  #       sync: false
+  #     # Never add ORACLE_SECRET_KEY or TREASURY_SECRET_KEY here.

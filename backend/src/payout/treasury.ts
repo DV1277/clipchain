@@ -1,5 +1,5 @@
-const { PublicKey, SystemProgram, Transaction, TransactionInstruction } = require('@solana/web3.js');
-const bs58 = require('bs58').default || require('bs58');
+import { PublicKey, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
+import bs58 from 'bs58';
 
 const MEMO_PROGRAM = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
 
@@ -70,4 +70,4 @@ function createTreasuryDriver({ connection, treasury }) {
   return { mode: 'treasury', address: () => treasury.publicKey.toBase58(), balanceLamports, prepare, submit, status };
 }
 
-module.exports = { createTreasuryDriver };
+export { createTreasuryDriver };

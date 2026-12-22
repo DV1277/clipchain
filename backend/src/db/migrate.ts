@@ -1,8 +1,9 @@
-const fs = require('fs');
-const path = require('path');
-const { lock } = require('./index');
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { lock, openDatabase } from './index.ts';
 
-const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
+const MIGRATIONS_DIR = path.join(import.meta.dirname, 'migrations');
 
 // Applies each .sql file once, in name order. Everything runs in a single
 // transaction, so a failing migration leaves the schema as it was.
@@ -25,12 +26,11 @@ async function migrate(db) {
   });
 }
 
-module.exports = { migrate };
+export { migrate };
 
-if (require.main === module) {
-  const config = require('../config');
-  const { openDatabase } = require('./index');
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   (async () => {
+    const { default: config } = await import('../config.ts');
     const db = await openDatabase(config);
     const applied = await migrate(db);
     console.log(applied.length ? `Applied: ${applied.join(', ')}` : 'Database is up to date.');

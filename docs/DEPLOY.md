@@ -123,10 +123,18 @@ Good to know:
 
 Sources: [Blueprints](https://render.com/docs/infrastructure-as-code), [Blueprint fields](https://render.com/docs/blueprint-spec), [free plan](https://render.com/docs/free), [bandwidth](https://render.com/docs/outbound-bandwidth).
 
+### Optional: score clips in a separate worker
+
+The API can leave scoring to a second process, so the process that opens uploaded videos never holds the payout key. It costs a second Render service (about $7 a month).
+
+1. In `render.yaml`, remove the `#` from the `clipchain-worker` block and set `SCORING_WORKER` to `separate` on the API.
+2. Give the worker the same `DATABASE_URL`, `S3_*`, `GEMINI_*` and `TWELVELABS_*` values as the API. Never give it `ORACLE_SECRET_KEY` or `TREASURY_SECRET_KEY`.
+3. Deploy. The API's log says clips are scored by the separate worker, and the worker's log lists the clips it picked up.
+
 ## 6. Vercel (website)
 
 1. In [Vercel](https://vercel.com/new), import the GitHub repo.
-2. Set **Root Directory** to `frontend`. This matters: the repo root is not a website. It can only be set here, not in a `vercel.json` file, which is why the repo does not have one.
+2. Set **Root Directory** to `frontend`. This matters: the repo root is not a website. It can only be set here, not in a `vercel.json` file, which is why the repo does not have one. Leave **Include files outside the root directory in the Build Step** turned on (the default): the website reads the `shared/` folder next to it.
 3. Check that the framework is **Next.js**. Leave the build settings alone.
 4. Under **Environment Variables**, add `NEXT_PUBLIC_API_URL` with the value `https://YOUR-API.onrender.com/api`. `NEXT_PUBLIC_SOLANA_RPC_URL` is optional and defaults to the public devnet server.
 5. Select **Deploy** and copy the website address.

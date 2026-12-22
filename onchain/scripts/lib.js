@@ -10,9 +10,9 @@ const backend = path.join(__dirname, '../../backend');
 const fromBackend = createRequire(path.join(backend, 'package.json'));
 const { Connection, Keypair, LAMPORTS_PER_SOL, Transaction } = fromBackend('@solana/web3.js');
 const { BN } = fromBackend('@anchor-lang/core');
-const config = require(path.join(backend, 'src/config.js'));
+const config = require(path.join(backend, 'src/config.ts')).default;
 const idl = require(path.join(backend, 'src/payout/idl.json'));
-const { programClient } = require(path.join(backend, 'src/payout/program.js'));
+const { programClient } = require(path.join(backend, 'src/payout/program.ts'));
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
 

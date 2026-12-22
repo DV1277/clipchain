@@ -2,9 +2,15 @@
 // with a timeout. Uploaded files are untrusted, so inputs are limited to local
 // files in the container formats we accept: without this a crafted playlist
 // could make ffmpeg open other files or URLs.
-const { execFile } = require('child_process');
-const ffmpegPath = require('ffmpeg-static');
-const ffprobePath = require('ffprobe-static').path;
+import { execFile } from 'child_process';
+import ffmpegStatic from 'ffmpeg-static';
+import ffprobeStatic from 'ffprobe-static';
+
+// ffmpeg-static's types describe the module, but at run time its default
+// export is the path to the binary.
+const ffmpegPath = ffmpegStatic as unknown as string;
+
+const ffprobePath = ffprobeStatic.path;
 
 // Left alone, ffmpeg starts a thread for every core it can see, and on a shared
 // host it sees all of them. Each thread keeps its own frames: a 4K phone clip
@@ -18,12 +24,12 @@ const inputArgs = (filePath) => [
   '-i', `file:${filePath}`,
 ];
 
-function run(binary, args, { timeoutMs, encoding = 'utf8', maxBuffer = 16 * 1024 * 1024 }) {
+function run(binary: string, args: string[], { timeoutMs, encoding = 'utf8', maxBuffer = 16 * 1024 * 1024 }: { timeoutMs: number; encoding?: string; maxBuffer?: number }): Promise<any> {
   return new Promise((resolve, reject) => {
     execFile(binary, args, { timeout: timeoutMs, killSignal: 'SIGKILL', encoding, maxBuffer }, (err, stdout, stderr) => {
       if (!err) return resolve(stdout);
       const detail = String(stderr || '').trim().split('\n').pop().slice(0, 300);
-      const wrapped = new Error(err.killed ? `timed out after ${timeoutMs} ms` : detail || `exited with ${err.signal || err.code}`);
+      const wrapped: Error & { interrupted?: boolean; timedOut?: boolean } = new Error(err.killed ? `timed out after ${timeoutMs} ms` : detail || `exited with ${err.signal || err.code}`);
       // Out of time, or killed by the host for using too much memory. Neither
       // says anything about the video, so callers must not blame the file.
       wrapped.interrupted = Boolean(err.killed || err.signal);
@@ -57,4 +63,4 @@ function ffmpeg(args, { first = false, ...options }) {
 }
 const ffprobe = (args, options) => run(ffprobePath, ['-v', 'error', ...args], options);
 
-module.exports = { ffmpeg, ffprobe, inputArgs, threads };
+export { ffmpeg, ffprobe, inputArgs, threads };

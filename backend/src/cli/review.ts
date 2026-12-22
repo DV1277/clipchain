@@ -1,9 +1,9 @@
-const config = require('../config');
-const { openDatabase } = require('../db');
-const { getStorage } = require('../storage');
-const { createReview } = require('../clips/review');
-const { LAMPORTS_PER_SOL } = require('../payout/formula');
-const { similarity, NEAR_DUPLICATE_THRESHOLD } = require('../scoring/fingerprint');
+import config from '../config.ts';
+import { openDatabase } from '../db/index.ts';
+import { getStorage } from '../storage/index.ts';
+import { createReview } from '../clips/review.ts';
+import { LAMPORTS_PER_SOL } from '../payout/formula.ts';
+import { similarity, NEAR_DUPLICATE_THRESHOLD } from '../scoring/fingerprint.ts';
 
 const USAGE = `Review clips that the AI models could not settle.
 
@@ -23,7 +23,7 @@ before running this tool, and start it again afterwards.`;
 const print = (value = '') => console.log(String(value).replace(/[^\P{Cc}\n]/gu, ' '));
 
 function age(date) {
-  const hours = Math.floor((Date.now() - new Date(date)) / 3_600_000);
+  const hours = Math.floor((Date.now() - new Date(date).getTime()) / 3_600_000);
   return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} days`;
 }
 
@@ -38,7 +38,7 @@ function printSummary(clip) {
   print(`  reason  ${clip.message}`);
 }
 
-const commands = {
+const commands: Record<string, (review: ReturnType<typeof createReview>, ...args: string[]) => Promise<void>> = {
   async list(review) {
     const clips = await review.list();
     if (!clips.length) print('No clips are waiting for review.');
@@ -76,13 +76,13 @@ const commands = {
 // This catches the common case, a server running on the configured port.
 async function refuseIfServerIsRunning() {
   const health = await fetch(`http://localhost:${config.port}/api/health`, { signal: AbortSignal.timeout(2000) })
-    .then((res) => res.json()).catch(() => null);
+    .then((res) => res.json() as Promise<{ payoutMode?: string }>).catch(() => null);
   if (health?.payoutMode) {
     throw new Error('The server is running and uses the embedded database, which only one process may open. Stop the server first.');
   }
 }
 
-async function main([name, ...args]) {
+async function main([name, ...args]: string[]) {
   if (!Object.hasOwn(commands, name ?? '')) {
     print(USAGE);
     if (name && name !== 'help') process.exitCode = 1;

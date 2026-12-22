@@ -1,7 +1,7 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { fuse } = require('../src/scoring/fuse');
-const { CLASSES, CATEGORIES, EXAMPLES, placeInClass } = require('../src/scoring/baselines');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fuse } from '../src/scoring/fuse.ts';
+import { CLASSES, CATEGORIES, EXAMPLES, placeInClass } from '../src/scoring/baselines.ts';
 
 const answer = (provider, frequencyClass, over = {}) => ({
   provider, model: 'test-model', eventType: 'Tornado', category: 'Weather', frequencyClass,

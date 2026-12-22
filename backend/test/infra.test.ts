@@ -1,15 +1,17 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const http = require('http');
-const { openDatabase, postgresOptions } = require('../src/db');
-const { migrate } = require('../src/db/migrate');
-const { createS3Storage } = require('../src/storage/s3');
-const { createLocalStorage } = require('../src/storage/local');
+import os from 'os';
+import fs from 'fs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'http';
+import { openDatabase, postgresOptions } from '../src/db/index.ts';
+import { migrate } from '../src/db/migrate.ts';
+import { createS3Storage } from '../src/storage/s3.ts';
+import { createLocalStorage } from '../src/storage/local.ts';
 
 test('migrations run once and transactions roll back', async (t) => {
   const db = await openDatabase();
   t.after(() => db.close());
-  assert.deepEqual(await migrate(db), ['001_init.sql', '002_attempts_and_settings.sql']);
+  assert.deepEqual(await migrate(db), ['001_init.sql', '002_attempts_and_settings.sql', '003_jobs.sql']);
   assert.deepEqual(await migrate(db), []);
   await assert.rejects(db.transaction(async (tx) => {
     await tx.query(`INSERT INTO app_settings VALUES ('a', 'b')`);
@@ -57,13 +59,13 @@ test('the S3 driver reads, deletes and reports missing objects', async (t) => {
   await new Promise((resolve) => { server.once('listening', resolve); });
   t.after(() => { server.close(); server.closeAllConnections(); });
   const s3 = createS3Storage({ endpoint: `http://127.0.0.1:${server.address().port}`, region: 'auto', bucket: 'b', accessKeyId: 'k', secretAccessKey: 's' });
-  const file = `${require('os').tmpdir()}/clipchain-s3-${process.pid}`;
-  t.after(() => require('fs').rmSync(file, { force: true }));
+  const file = `${os.tmpdir()}/clipchain-s3-${process.pid}`;
+  t.after(() => fs.rmSync(file, { force: true }));
 
   assert.deepEqual(await s3.head('clips/a.mp4'), { size: 5 });
   assert.equal(await s3.head('clips/missing.mp4'), null);
   await s3.downloadTo('clips/a.mp4', file, 5);
-  assert.equal(require('fs').readFileSync(file, 'utf8'), 'hello');
+  assert.equal(fs.readFileSync(file, 'utf8'), 'hello');
   await assert.rejects(s3.downloadTo('clips/a.mp4', file, 4), { code: 'too_large' });
   await s3.delete('clips/a.mp4');
   assert.ok(seen.includes('DELETE /b/clips/a.mp4'));

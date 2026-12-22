@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { createHarness, newWallet, unique } = require('./helpers/app');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHarness, newWallet, unique } from './helpers/app.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const code = (res) => res.body.error?.code;

@@ -1,7 +1,7 @@
-const fs = require('fs/promises');
-const os = require('os');
-const path = require('path');
-const { ffmpeg, inputArgs, threads } = require('./media');
+import fs from 'fs/promises';
+import os from 'os';
+import path from 'path';
+import { ffmpeg, inputArgs, threads } from './media.ts';
 
 // Limits from the TwelveLabs analyze docs: at least 360x360, aspect ratio
 // between 1:2.4 and 2.4:1. The ratio used here leaves room for rounding.
@@ -81,4 +81,4 @@ async function makeProxy(filePath, info) {
   }
 }
 
-module.exports = { makeProxy, proxySize, isReadyCopy, MAX_PROXY_BYTES };
+export { makeProxy, proxySize, isReadyCopy, MAX_PROXY_BYTES };

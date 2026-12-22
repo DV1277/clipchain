@@ -1,14 +1,14 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
-const os = require('node:os');
-const path = require('node:path');
-const { execFileSync } = require('node:child_process');
-const ffmpegPath = require('ffmpeg-static');
-const { probe, sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD } = require('../src/scoring/fingerprint');
-const { makeProxy, proxySize, isReadyCopy } = require('../src/scoring/proxy');
-const { ffmpeg } = require('../src/scoring/media');
-const { analyzeClip } = require('../src/scoring');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import ffmpegPath from 'ffmpeg-static';
+import { probe, sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD } from '../src/scoring/fingerprint.ts';
+import { makeProxy, proxySize, isReadyCopy } from '../src/scoring/proxy.ts';
+import { ffmpeg } from '../src/scoring/media.ts';
+import { analyzeClip } from '../src/scoring/index.ts';
 
 let dir;
 const file = (name) => path.join(dir, name);
@@ -35,7 +35,7 @@ test('probe reports the size a viewer sees, and rejects files that are not video
   assert.deepEqual([rotated.width, rotated.height], [360, 640]);
   make('-f', 'lavfi', '-i', 'sine=d=1', file('sound.mp4'));
   await fs.writeFile(file('playlist.mp4'), `#EXTM3U\n#EXTINF:8,\n${file('original.mp4')}\n#EXT-X-ENDLIST\n`);
-  for (const name of [file('sound.mp4'), file('playlist.mp4'), file('missing.mp4'), __filename]) {
+  for (const name of [file('sound.mp4'), file('playlist.mp4'), file('missing.mp4'), import.meta.filename]) {
     await assert.rejects(probe(name), { code: 'not_a_video' }, name);
   }
 });

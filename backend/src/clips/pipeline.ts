@@ -1,12 +1,16 @@
-const fs = require('fs');
-const path = require('path');
-const { randomUUID } = require('crypto');
-const { lock } = require('../db');
-const { payoutFor } = require('./bounty');
-const { findDuplicate, findExact } = require('./duplicates');
-const { STAGE_NAMES } = require('./view');
+import fs from 'fs';
+import path from 'path';
+import { randomUUID } from 'crypto';
+import { lock } from '../db/index.ts';
+import { payoutFor } from './bounty.ts';
+import { findDuplicate, findExact } from './duplicates.ts';
+import { STAGE_NAMES } from './view.ts';
 
 const CONCURRENCY = 2;
+const LEASE_MS = 90 * 1000; // a dead worker's job is free again after this long
+const HEARTBEAT_MS = 30 * 1000;
+const RETRY_AFTER_MS = 60 * 1000;
+const POLL_MS = 2000;
 const MAX_ATTEMPTS = 3;
 const ANALYSIS_TIMEOUT_MS = 15 * 60 * 1000; // converting waits its turn, so this covers two conversions and both models
 const STALE_TMP_MS = 60 * 60 * 1000;
@@ -14,7 +18,10 @@ const TRY_AGAIN = 'Something went wrong on our side while processing this clip. 
 
 // Ends processing early with a result the user can act on.
 class Rejection extends Error {
-  constructor(status, message, duplicate = null) {
+  status: string;
+  duplicate: { id: string; kind: string; similarity: number } | null;
+
+  constructor(status: string, message: string, duplicate = null) {
     super(message);
     this.status = status;
     this.duplicate = duplicate;
@@ -27,6 +34,8 @@ function toRejection(err) {
   return new Rejection('error', TRY_AGAIN);
 }
 
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
 function withTimeout(promise, ms, message) {
   let timer;
   const timeout = new Promise((_resolve, reject) => {
@@ -35,44 +44,140 @@ function withTimeout(promise, ms, message) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-function createPipeline({ db, storage, analyzer, config, clock, logger }) {
+// `work: false` gives a pipeline that only adds jobs, for an API that leaves
+// scoring to a separate worker process.
+function createPipeline({ db, storage, analyzer, config, clock, logger, work = true, pollMs = POLL_MS }) {
   const { limits, bounty } = config;
   const matcher = () => ({ similarity: analyzer.similarity, threshold: analyzer.NEAR_DUPLICATE_THRESHOLD });
 
   // ---- queue ----------------------------------------------------------------
-  const waiting = [];
-  const known = new Set();
+  // Jobs live in the database, so the API that accepts a clip and the worker
+  // that scores it can be different processes, and a crash loses nothing.
   let active = 0;
-  let idleWaiters = [];
+  let taking = false;
+  let stopped = !work;
+  let poll = null;
+  let heartbeat = null;
+  const mine = new Map(); // job id -> clip id, for the jobs this process holds
 
-  function pump() {
-    while (active < CONCURRENCY && waiting.length) {
-      const id = waiting.shift();
-      active += 1;
-      run(id)
-        .catch((err) => logger.error(`[pipeline] ${id} could not be saved:`, err.message))
-        .finally(() => {
-          active -= 1;
-          known.delete(id);
-          pump();
-        });
-    }
-    if (active === 0 && waiting.length === 0) {
-      idleWaiters.forEach((resolve) => resolve());
-      idleWaiters = [];
+  // Adds a scoring job. Pass the transaction that set the clip to
+  // 'processing', so a clip can never be left processing with no job.
+  async function enqueue(id, conn = db) {
+    await conn.query(
+      `INSERT INTO jobs (kind, clip_id, run_after) VALUES ('score', $1, $2) ON CONFLICT DO NOTHING`,
+      [id, clock()],
+    );
+    if (conn === db) kick();
+  }
+
+  // Looks for work now instead of at the next poll.
+  function kick() {
+    if (!stopped) setImmediate(pump);
+  }
+
+  async function take() {
+    const now = clock();
+    const { rows } = await db.query(
+      `UPDATE jobs SET state = 'running', attempts = attempts + 1, locked_until = $2
+       WHERE id = (
+         SELECT id FROM jobs
+         WHERE kind = 'score' AND ((state = 'waiting' AND run_after <= $1) OR (state = 'running' AND locked_until < $1))
+         ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
+       ) RETURNING *`,
+      [now, new Date(now.getTime() + LEASE_MS)],
+    );
+    return rows[0] ?? null;
+  }
+
+  // A job is done when its clip has left 'processing'. If it has not, run()
+  // could not save anything (the database was down, say), so it waits and
+  // goes again. run() counts attempts and gives up after MAX_ATTEMPTS.
+  async function finish(job) {
+    const now = clock();
+    await db.query(
+      `UPDATE jobs SET locked_until = NULL, finished_at = $3,
+         state = CASE WHEN EXISTS (SELECT 1 FROM clips WHERE id = $2 AND status = 'processing') THEN 'waiting' ELSE 'done' END,
+         run_after = $4
+       WHERE id = $1`,
+      [job.id, job.clip_id, now, new Date(now.getTime() + RETRY_AFTER_MS)],
+    );
+  }
+
+  async function pump() {
+    if (taking || stopped) return;
+    taking = true;
+    try {
+      while (!stopped && active < CONCURRENCY) {
+        const job = await take();
+        if (!job) break;
+        active += 1;
+        mine.set(job.id, job.clip_id);
+        run(job.clip_id)
+          .catch((err) => logger.error(`[pipeline] ${job.clip_id} could not be saved:`, err.message))
+          .then(() => finish(job))
+          .catch((err) => logger.error(`[pipeline] job ${job.id} could not be closed:`, err.message))
+          .finally(() => {
+            active -= 1;
+            mine.delete(job.id);
+            kick();
+          });
+      }
+    } catch (err) {
+      logger.error('[pipeline] could not read the job queue:', err.message);
+    } finally {
+      taking = false;
     }
   }
 
-  function enqueue(id) {
-    if (known.has(id)) return;
-    known.add(id);
-    waiting.push(id);
-    pump();
+  // Keeps the lease on running jobs, so other workers leave them alone.
+  async function renew() {
+    if (!mine.size) return;
+    await db.query(
+      `UPDATE jobs SET locked_until = $2 WHERE id = ANY($1::bigint[]) AND state = 'running'`,
+      [[...mine.keys()], new Date(clock().getTime() + LEASE_MS)],
+    ).catch((err) => logger.error('[pipeline] could not renew job leases:', err.message));
   }
 
-  const idle = () => (active === 0 && waiting.length === 0
-    ? Promise.resolve()
-    : new Promise((resolve) => { idleWaiters.push(resolve); }));
+  // Starts working the queue: now, then every pollMs, and renews leases.
+  function start() {
+    stopped = false;
+    if (pollMs > 0 && !poll) {
+      poll = setInterval(pump, pollMs);
+      poll.unref?.();
+    }
+    if (!heartbeat) {
+      heartbeat = setInterval(renew, HEARTBEAT_MS);
+      heartbeat.unref?.();
+    }
+    kick();
+  }
+
+  // Takes no new jobs and waits for the running ones, up to waitMs. A job cut
+  // off by the wait keeps its lease until it runs out, then goes to another worker.
+  async function stop(waitMs = 30_000) {
+    stopped = true;
+    clearInterval(poll);
+    poll = null;
+    const until = Date.now() + waitMs;
+    while ((active || taking) && Date.now() < until) await sleep(20);
+    clearInterval(heartbeat);
+    heartbeat = null;
+  }
+
+  // Resolves once no job is ready or running. Used by tests and scripts.
+  async function idle() {
+    for (;;) {
+      if (!active && !taking) {
+        const { rows: [{ n }] } = await db.query(
+          `SELECT COUNT(*)::int AS n FROM jobs WHERE state = 'running' OR (state = 'waiting' AND run_after <= $1)`,
+          [clock()],
+        );
+        if (!n || stopped) return;
+        kick();
+      }
+      await sleep(5);
+    }
+  }
 
   // ---- one clip ---------------------------------------------------------------
   async function run(id) {
@@ -242,11 +347,22 @@ function createPipeline({ db, storage, analyzer, config, clock, logger }) {
   }
 
   // ---- boot -----------------------------------------------------------------------
+  // Gives every clip that is still processing a job (clips from before the
+  // job table, or from a crash between saving a clip and adding its job), then
+  // starts working. Returns how many clips are processing.
   async function resume() {
     await removeStaleTempFiles();
-    const { rows } = await db.query(`SELECT id FROM clips WHERE status = 'processing' ORDER BY created_at`);
-    rows.forEach((row) => enqueue(row.id));
-    return rows.length;
+    await db.query(
+      `INSERT INTO jobs (kind, clip_id, run_after)
+       SELECT 'score', c.id, $1 FROM clips c
+       WHERE c.status = 'processing' AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.clip_id = c.id AND j.state <> 'done')
+       ORDER BY c.created_at
+       ON CONFLICT DO NOTHING`,
+      [clock()],
+    );
+    const { rows: [{ n }] } = await db.query(`SELECT COUNT(*)::int AS n FROM clips WHERE status = 'processing'`);
+    if (work) start();
+    return n;
   }
 
   // A crash skips the `finally` above. The age check leaves files alone that
@@ -260,7 +376,8 @@ function createPipeline({ db, storage, analyzer, config, clock, logger }) {
     }
   }
 
-  return { enqueue, idle, resume };
+  if (work) start();
+  return { enqueue, kick, idle, resume, start, stop };
 }
 
-module.exports = { createPipeline };
+export { createPipeline };

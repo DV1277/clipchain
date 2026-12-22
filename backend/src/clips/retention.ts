@@ -30,4 +30,4 @@ function createRetention({ db, storage, clock, logger }) {
   };
 }
 
-module.exports = { createRetention, DAY_MS };
+export { createRetention, DAY_MS };

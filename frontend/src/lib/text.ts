@@ -1,14 +1,14 @@
+import { CLASSES as RARITY } from '@shared/rarity.ts'
 import { ApiError, Clip, FrequencyClass, ModelReading } from './api'
 
-// Ranges and meanings match backend/src/scoring/baselines.js, which is what the
-// models are told. Change both together.
-export const CLASSES: { id: FrequencyClass; name: string; from: number; to: number; meaning: string }[] = [
-  { id: 'common', name: 'Common', from: 0, to: 4.9, meaning: 'most people could film this any day by going to the right place' },
-  { id: 'uncommon', name: 'Uncommon', from: 5, to: 6.9, meaning: 'it happens regularly, but takes some luck, timing or travel to film' },
-  { id: 'rare', name: 'Rare', from: 7, to: 8.4, meaning: 'few people ever film this' },
-  { id: 'extreme', name: 'Extreme', from: 8.5, to: 9.4, meaning: 'only a handful of good recordings are thought to appear in a typical year' },
-  { id: 'once_in_a_lifetime', name: 'Once in a lifetime', from: 9.5, to: 10, meaning: 'recorded only a few times ever, or once in decades' },
-]
+// The classes come from shared/rarity.ts, which is also what the models are told.
+export const CLASSES: { id: FrequencyClass; name: string; from: number; to: number; meaning: string }[] = RARITY.map((c) => ({
+  id: c.id,
+  name: c.label,
+  from: c.low / 10,
+  to: c.high / 10,
+  meaning: c.plain,
+}))
 
 export const classOf = (score: number) =>
   [...CLASSES].reverse().find((c) => score >= c.from) ?? CLASSES[0]

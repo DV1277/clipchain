@@ -1,8 +1,8 @@
-const assert = require('node:assert/strict');
-const test = require('node:test');
-const { Keypair, PublicKey, SystemProgram } = require('@solana/web3.js');
-const idl = require('../src/payout/idl.json');
-const { createProgramDriver, programClient } = require('../src/payout/program');
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Keypair, PublicKey, SystemProgram } from '@solana/web3.js';
+import idl from '../src/payout/idl.json' with { type: 'json' };
+import { createProgramDriver, programClient } from '../src/payout/program.ts';
 
 const programId = new PublicKey(idl.address);
 

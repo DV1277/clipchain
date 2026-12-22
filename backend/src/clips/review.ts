@@ -1,8 +1,8 @@
-const { lock } = require('../db');
-const { ApiError } = require('../lib/errors');
-const { clipId, invalid, text } = require('../lib/validate');
-const { payoutFor } = require('./bounty');
-const { findDuplicate } = require('./duplicates');
+import { lock } from '../db/index.ts';
+import { ApiError } from '../lib/errors.ts';
+import { clipId, invalid, text } from '../lib/validate.ts';
+import { payoutFor } from './bounty.ts';
+import { findDuplicate } from './duplicates.ts';
 
 // Decisions a person makes about clips the models could not settle. Nothing
 // here sends money: an approved clip is claimed by its owner like any other.
@@ -93,4 +93,4 @@ function parseScore(value) {
   return Math.round(Number(value) * 10);
 }
 
-module.exports = { createReview };
+export { createReview };

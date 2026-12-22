@@ -1,23 +1,21 @@
 // Runs the real program on a local validator with throwaway keys.
 // Needs solana-test-validator on PATH and a build in onchain/target.
 
-const assert = require('node:assert/strict');
-const { execFileSync, spawn } = require('node:child_process');
-const { createHash, randomBytes } = require('node:crypto');
-const fs = require('node:fs');
-const net = require('node:net');
-const os = require('node:os');
-const path = require('node:path');
-const { after, before, describe, it } = require('node:test');
-const {
-  Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction,
-} = require('@solana/web3.js');
-const { BN } = require('@anchor-lang/core');
-const { bountyLamports } = require('../src/payout/formula');
-const idl = require('../src/payout/idl.json');
-const { createProgramDriver, programClient } = require('../src/payout/program');
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
+import { BN } from '@anchor-lang/core';
+import { bountyLamports } from '../src/payout/formula.ts';
+import idl from '../src/payout/idl.json' with { type: 'json' };
+import { createProgramDriver, programClient } from '../src/payout/program.ts';
 
-const PROGRAM_SO = path.join(__dirname, '../../onchain/target/deploy/clipchain_bounty.so');
+const PROGRAM_SO = path.join(import.meta.dirname, '../../onchain/target/deploy/clipchain_bounty.so');
 const LOADER = new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111');
 const bounty = { coefficientLamports: 1_000_000, minScoreX10: 60, maxPayoutLamports: 100_000_000, dailyCapLamports: 150_000_000 };
 

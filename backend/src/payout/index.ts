@@ -1,6 +1,7 @@
-const { Connection, Keypair, PublicKey } = require('@solana/web3.js');
-const bs58 = require('bs58').default || require('bs58');
-const { createTreasuryDriver } = require('./treasury');
+import { Connection, Keypair, PublicKey } from '@solana/web3.js';
+import bs58 from 'bs58';
+import { createTreasuryDriver } from './treasury.ts';
+import { createProgramDriver } from './program.ts';
 
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
 
@@ -42,7 +43,7 @@ function refuseMainnet(driver, connection) {
   };
 }
 
-function getPayoutDriver(config, deps = {}) {
+function getPayoutDriver(config, deps: { connection?: Connection } = {}) {
   const { payoutMode: mode, rpcUrl, treasurySecret, oracleSecret, programId } = config.solana;
   if (!['treasury', 'program'].includes(mode)) throw new Error(`PAYOUT_MODE must be treasury or program, got "${mode}"`);
   const connection = deps.connection || new Connection(rpcUrl, 'confirmed');
@@ -51,8 +52,6 @@ function getPayoutDriver(config, deps = {}) {
     if (!oracleSecret || !programId) {
       return unavailableDriver(mode, 'ORACLE_SECRET_KEY and BOUNTY_PROGRAM_ID are required for program payouts');
     }
-    // Loaded here so that treasury mode never needs the Anchor client.
-    const { createProgramDriver } = require('./program');
     const oracle = parseKeypair(oracleSecret, 'ORACLE_SECRET_KEY');
     return refuseMainnet(createProgramDriver({ connection, oracle, programId: new PublicKey(programId), config }), connection);
   }
@@ -62,4 +61,4 @@ function getPayoutDriver(config, deps = {}) {
   return refuseMainnet(createTreasuryDriver({ connection, treasury }), connection);
 }
 
-module.exports = { getPayoutDriver, parseKeypair };
+export { getPayoutDriver, parseKeypair };

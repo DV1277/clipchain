@@ -1,9 +1,9 @@
-const { Router } = require('express');
-const { asyncRoute } = require('../lib/errors');
-const { CATEGORIES } = require('../lib/validate');
-const { LAMPORTS_PER_SOL } = require('../payout/formula');
+import { Router } from 'express';
+import { asyncRoute } from '../lib/errors.ts';
+import { CATEGORIES } from '../lib/validate.ts';
+import { LAMPORTS_PER_SOL } from '../payout/formula.ts';
 
-module.exports = function metaRoutes({ db, config, driver, logger }) {
+export default function metaRoutes({ db, config, driver, logger }) {
   const router = Router();
   const { cluster, payoutMode, programId } = config.solana;
 

@@ -43,7 +43,7 @@ test('scores fall in the published bands', () => {
 });
 
 test('the bands are the ones the scoring module uses', () => {
-  const { CLASSES: live } = require('../../backend/src/scoring/baselines');
+  const { CLASSES: live } = require('../../backend/src/scoring/baselines.ts');
   const { CLASSES, BANDS } = require('../lib/stats');
   assert.deepEqual(live.map((c) => c.id), CLASSES);
   assert.deepEqual(live.map((c) => [c.low, c.high]), BANDS);

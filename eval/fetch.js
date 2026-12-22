@@ -7,7 +7,7 @@ const path = require('path');
 const { pipeline } = require('stream/promises');
 const { Readable } = require('stream');
 const { setTimeout: sleep } = require('timers/promises');
-const { sha256File, probe } = require('../backend/src/scoring/fingerprint');
+const { sha256File, probe } = require('../backend/src/scoring/fingerprint.ts');
 const { ffmpeg, ENCODE, CLEAN } = require('./lib/media');
 const { PATHS, readManifest, writeManifest, clipPath, selectRows, positive, flags, main } = require('./lib/common');
 

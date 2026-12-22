@@ -1,11 +1,11 @@
-const { Router } = require('express');
-const { randomUUID } = require('crypto');
-const { ApiError, asyncRoute } = require('../lib/errors');
-const { EXTENSIONS, body, clipId, invalid, oneOf } = require('../lib/validate');
-const { initialStages } = require('../clips/view');
-const { DAY_MS } = require('../clips/retention');
+import { Router } from 'express';
+import { randomUUID } from 'crypto';
+import { ApiError, asyncRoute } from '../lib/errors.ts';
+import { EXTENSIONS, body, clipId, invalid, oneOf } from '../lib/validate.ts';
+import { initialStages } from '../clips/view.ts';
+import { DAY_MS } from '../clips/retention.ts';
 
-module.exports = function uploadRoutes({ db, storage, config, clock, limiter, hashIp }) {
+export default function uploadRoutes({ db, storage, config, clock, limiter, hashIp }) {
   const router = Router();
   const { maxClipBytes } = config.limits;
   const tooLarge = () => new ApiError(413, 'clip_too_large',

@@ -1,11 +1,11 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const http = require('node:http');
-const { parseAnswer, ANSWER_SCHEMA, PROMPT } = require('../src/scoring/prompt');
-const { postJson } = require('../src/scoring/http');
-const gemini = require('../src/scoring/gemini');
-const twelvelabs = require('../src/scoring/twelvelabs');
-const { analyzeClip } = require('../src/scoring');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { parseAnswer, ANSWER_SCHEMA, PROMPT } from '../src/scoring/prompt.ts';
+import { postJson } from '../src/scoring/http.ts';
+import * as gemini from '../src/scoring/gemini.ts';
+import * as twelvelabs from '../src/scoring/twelvelabs.ts';
+import { analyzeClip } from '../src/scoring/index.ts';
 
 const good = {
   evidence: ['A funnel touches the ground', 'Debris circles its base'], description: 'A tornado crosses a field.', event_type: 'Tornado',
@@ -155,6 +155,6 @@ test('model failures never throw and never score', async (t) => {
 
 test('an unreadable file is unscorable, and a broken onStage does not matter', async (t) => {
   t.mock.method(console, 'error', () => {});
-  const result = await analyzeClip({ filePath: __filename, declaredCategory: 'Weather', onStage: () => { throw new Error('boom'); } });
+  const result = await analyzeClip({ filePath: import.meta.filename, declaredCategory: 'Weather', onStage: () => { throw new Error('boom'); } });
   assert.equal(result.outcome, 'unscorable');
 });

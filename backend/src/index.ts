@@ -1,9 +1,11 @@
-const config = require('./config');
-const { openDatabase } = require('./db');
-const { migrate } = require('./db/migrate');
-const { getStorage } = require('./storage');
-const { getPayoutDriver } = require('./payout');
-const { createApp } = require('./app');
+import config from './config.ts';
+import { openDatabase } from './db/index.ts';
+import { migrate } from './db/migrate.ts';
+import { getStorage } from './storage/index.ts';
+import { getPayoutDriver } from './payout/index.ts';
+import { createApp } from './app.ts';
+import * as fingerprint from './scoring/fingerprint.ts';
+import * as scoring from './scoring/index.ts';
 
 const RETENTION_EVERY_MS = 6 * 60 * 60 * 1000;
 const SETTLE_EVERY_MS = 30 * 1000;
@@ -31,8 +33,9 @@ async function main() {
   await migrate(db);
   const storage = getStorage(config);
   const payoutDriver = getPayoutDriver(config);
-  const analyzer = { ...require('./scoring/fingerprint'), ...require('./scoring') };
-  const app = createApp({ config, db, storage, payoutDriver, analyzer });
+  const analyzer = { ...fingerprint, ...scoring };
+  const inline = config.scoringWorker === 'inline';
+  const app = createApp({ config, db, storage, payoutDriver, analyzer, pipelineOptions: { work: inline } });
   const { pipeline, claims, runRetention } = app.locals.services;
 
   if (config.env === 'production') {
@@ -45,17 +48,22 @@ async function main() {
     console.log(`[server] port ${config.port}, ${config.solana.cluster}, ${payoutDriver.mode} payouts, ${db.kind}, ${storage.kind} storage`);
   });
 
-  const resumed = await pipeline.resume();
-  if (resumed) console.log(`[server] resumed ${resumed} unfinished clip(s)`);
+  if (inline) {
+    const resumed = await pipeline.resume();
+    if (resumed) console.log(`[server] resumed ${resumed} unfinished clip(s)`);
+  } else {
+    console.log('[server] clips are scored by the separate worker (npm run worker)');
+  }
   const timers = [
     repeat('claims', claims.settlePending, SETTLE_EVERY_MS),
-    repeat('retention', runRetention, RETENTION_EVERY_MS),
+    ...(inline ? [repeat('retention', runRetention, RETENTION_EVERY_MS)] : []),
   ];
 
   // Unfinished clips stay in `processing` and pending claims keep their
   // signature, so the next start picks both up.
   const stop = () => {
     timers.forEach(clearInterval);
+    pipeline.stop(8_000);
     setTimeout(() => process.exit(0), 10_000).unref();
     server.close(async () => {
       await db.close().catch(() => {});

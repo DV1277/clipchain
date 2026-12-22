@@ -1,5 +1,7 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
+import pg from 'pg';
+import { PGlite } from '@electric-sql/pglite';
 
 // One small interface over two databases:
 //   query(text, params) -> { rows }
@@ -32,8 +34,8 @@ function postgresOptions(databaseUrl) {
   return { connectionString: url.toString(), ssl, max: 10 };
 }
 
-function openPostgres(databaseUrl, logger = console) {
-  const { Pool, types } = require('pg');
+function openPostgres(databaseUrl: string, logger: Pick<Console, 'error'> = console) {
+  const { Pool, types } = pg;
   const pool = new Pool({
     ...postgresOptions(databaseUrl),
     types: {
@@ -70,7 +72,6 @@ function openPostgres(databaseUrl, logger = console) {
 }
 
 async function openPglite(dataDir) {
-  const { PGlite } = require('@electric-sql/pglite');
   if (dataDir) fs.mkdirSync(path.dirname(dataDir), { recursive: true });
   const pg = await PGlite.create({ dataDir, parsers: { [INT8_OID]: parseInt8 } });
   return {
@@ -83,7 +84,7 @@ async function openPglite(dataDir) {
 }
 
 // With neither option set the database lives in memory, which is what tests use.
-async function openDatabase({ databaseUrl, pgliteDir, logger } = {}) {
+async function openDatabase({ databaseUrl, pgliteDir, logger }: { databaseUrl?: string | null; pgliteDir?: string | null; logger?: Pick<Console, 'error'> } = {}) {
   return databaseUrl ? openPostgres(databaseUrl, logger) : openPglite(pgliteDir);
 }
 
@@ -92,4 +93,4 @@ async function openDatabase({ databaseUrl, pgliteDir, logger } = {}) {
 const LOCKS = { migrations: 7301, submissions: 7302, results: 7303, claims: 7304 };
 const lock = (tx, name) => tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [LOCKS[name]]);
 
-module.exports = { openDatabase, postgresOptions, lock };
+export { openDatabase, postgresOptions, lock };

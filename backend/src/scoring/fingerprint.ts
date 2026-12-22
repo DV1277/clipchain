@@ -1,7 +1,7 @@
-const crypto = require('crypto');
-const fs = require('fs');
-const { pipeline } = require('stream/promises');
-const { ffmpeg, ffprobe, inputArgs, threads } = require('./media');
+import crypto from 'crypto';
+import fs from 'fs';
+import { pipeline } from 'stream/promises';
+import { ffmpeg, ffprobe, inputArgs, threads } from './media.ts';
 
 const FRAMES_PER_SECOND = 4; // a trimmed copy is never more than 1/8 s out of step
 const MAX_FRAMES = 260; // 65 s, just over the 60 s clip limit
@@ -29,9 +29,7 @@ const FLAT_HASH = '0000000000000000'; // marks a frame with no visible detail
 const NEAR_DUPLICATE_THRESHOLD = 0.85;
 
 function notAVideo(reason) {
-  const err = new Error(`This file could not be read as a video: ${reason}`);
-  err.code = 'not_a_video';
-  return err;
+  return Object.assign(new Error(`This file could not be read as a video: ${reason}`), { code: 'not_a_video' });
 }
 
 async function probe(filePath) {
@@ -207,4 +205,4 @@ function similarity(a, b) {
   return best;
 }
 
-module.exports = { probe, sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD };
+export { probe, sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD };

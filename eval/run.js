@@ -6,8 +6,8 @@
 // This uses paid API quota: --max-minutes counts all video ever sent to
 // TwelveLabs from this folder, not only this run.
 const fs = require('fs');
-const config = require('../backend/src/config');
-const { analyzeClip } = require('../backend/src/scoring');
+const config = require('../backend/src/config.ts').default;
+const { analyzeClip } = require('../backend/src/scoring/index.ts');
 const { sha256File, probe } = require('../backend/src/scoring/fingerprint');
 const { PATHS, readManifest, clipPath, selectRows, positive, flags, main } = require('./lib/common');
 const { scoringFingerprint, readRun, writeRun, addUsage, usedSeconds, oldFormula, failedModels } = require('./lib/runs');

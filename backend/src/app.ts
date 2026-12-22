@@ -1,12 +1,17 @@
-const express = require('express');
-const helmet = require('helmet');
-const cors = require('cors');
-const { rateLimit } = require('express-rate-limit');
-const { ApiError } = require('./lib/errors');
-const { TRUSTED_PROXIES, createIpHasher } = require('./lib/ip');
-const { createPipeline } = require('./clips/pipeline');
-const { createRetention } = require('./clips/retention');
-const { createClaims } = require('./payout/claims');
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { rateLimit } from 'express-rate-limit';
+import { ApiError } from './lib/errors.ts';
+import { TRUSTED_PROXIES, createIpHasher } from './lib/ip.ts';
+import { createPipeline } from './clips/pipeline.ts';
+import { createRetention } from './clips/retention.ts';
+import { createClaims } from './payout/claims.ts';
+import metaRoutes from './routes/meta.ts';
+import uploadRoutes from './routes/uploads.ts';
+import clipRoutes from './routes/clips.ts';
+import claimRoutes from './routes/claims.ts';
+import feedbackRoutes from './routes/feedback.ts';
 
 // Short-term limits against scripts. Counts live in memory, which is enough for
 // one server; the daily limits that protect money are counted in the database.
@@ -24,14 +29,15 @@ function createLimiter(enabled) {
 }
 
 // Required: config, db (migrated), storage, payoutDriver, analyzer.
-// Optional, mostly for tests: clock, logger, rateLimits, claimOptions.
+// Optional, mostly for tests: clock, logger, rateLimits, claimOptions,
+// pipelineOptions ({ work: false } leaves scoring to a separate worker).
 function createApp({
   config, db, storage, payoutDriver, analyzer,
-  clock = () => new Date(), logger = console, rateLimits = true, claimOptions = {},
+  clock = () => new Date(), logger = console, rateLimits = true, claimOptions = {}, pipelineOptions = {},
 }) {
   const shared = { config, db, storage, analyzer, driver: payoutDriver, clock, logger };
   const services = {
-    pipeline: createPipeline(shared),
+    pipeline: createPipeline({ ...shared, ...pipelineOptions }),
     claims: createClaims({ ...shared, ...claimOptions }),
     runRetention: createRetention(shared),
   };
@@ -48,8 +54,8 @@ function createApp({
   }));
   app.use(express.json({ limit: '16kb' }));
 
-  for (const name of ['meta', 'uploads', 'clips', 'claims', 'feedback']) {
-    app.use('/api', require(`./routes/${name}`)(context));
+  for (const routes of [metaRoutes, uploadRoutes, clipRoutes, claimRoutes, feedbackRoutes]) {
+    app.use('/api', routes(context));
   }
 
   app.use((req, res, next) => next(new ApiError(404, 'not_found', 'There is nothing at this address.')));
@@ -59,7 +65,7 @@ function createApp({
     if (res.headersSent) return next(err);
     const known = toApiError(err);
     if (!known) logger.error(`[http] ${req.method} ${req.path}:`, err.stack || err.message);
-    const { status, code, message } = known
+    const { status, code, message }: { status: number; code: string; message: string } = known
       || { status: 500, code: 'internal_error', message: 'Something went wrong on our side. Please try again.' };
     return res.status(status).json({ error: { code, message } });
   });
@@ -76,4 +82,4 @@ function toApiError(err) {
   return null;
 }
 
-module.exports = { createApp };
+export { createApp };

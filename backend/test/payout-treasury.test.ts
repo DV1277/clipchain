@@ -1,8 +1,8 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { Keypair, SystemInstruction, Transaction } = require('@solana/web3.js');
-const bs58 = require('bs58').default || require('bs58');
-const { getPayoutDriver, parseKeypair } = require('../src/payout');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Keypair, SystemInstruction, Transaction } from '@solana/web3.js';
+import bs58 from 'bs58';
+import { getPayoutDriver, parseKeypair } from '../src/payout/index.ts';
 
 const treasury = Keypair.generate();
 const solana = (extra) => ({ solana: { payoutMode: 'treasury', rpcUrl: 'http://127.0.0.1:1', treasurySecret: bs58.encode(treasury.secretKey), ...extra } });

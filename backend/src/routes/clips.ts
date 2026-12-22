@@ -1,11 +1,11 @@
-const { Router } = require('express');
-const { ApiError, asyncRoute } = require('../lib/errors');
-const { CATEGORIES, body, clipId, invalid, oneOf, text, wallet } = require('../lib/validate');
-const { clipView } = require('../clips/view');
-const { DAY_MS } = require('../clips/retention');
-const { lock } = require('../db');
+import { Router } from 'express';
+import { ApiError, asyncRoute } from '../lib/errors.ts';
+import { CATEGORIES, body, clipId, invalid, oneOf, text, wallet } from '../lib/validate.ts';
+import { clipView } from '../clips/view.ts';
+import { DAY_MS } from '../clips/retention.ts';
+import { lock } from '../db/index.ts';
 
-module.exports = function clipRoutes({ db, storage, config, clock, limiter, hashIp, pipeline }) {
+export default function clipRoutes({ db, storage, config, clock, limiter, hashIp, pipeline }) {
   const router = Router();
   const { limits } = config;
 
@@ -38,7 +38,7 @@ module.exports = function clipRoutes({ db, storage, config, clock, limiter, hash
     if (clip.status !== 'awaiting_upload') throw alreadySubmitted();
     const size = await checkStoredObject(clip);
     const started = await start(clip, size, details, await hashIp(req.ip));
-    pipeline.enqueue(id);
+    pipeline.kick();
     res.status(202).json(clipView(started, null, config.solana.cluster));
   }));
 
@@ -86,6 +86,7 @@ module.exports = function clipRoutes({ db, storage, config, clock, limiter, hash
         details.walletAddress === null, size, ipHash, now, new Date(now.getTime() + limits.retentionDays * DAY_MS)],
     );
     if (!rows.length) throw alreadySubmitted();
+    await pipeline.enqueue(clip.id, tx);
     return rows[0];
   });
 

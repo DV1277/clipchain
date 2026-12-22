@@ -4,14 +4,16 @@
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": ">=22 <27"
+    "node": ">=22.18 <27"
   },
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "node --watch src/index.js",
-    "migrate": "node src/db/migrate.js",
-    "review": "node src/cli/review.js",
-    "test": "node --test \"test/*.test.js\""
+    "start": "node src/index.ts",
+    "worker": "node src/worker.ts",
+    "dev": "node --watch src/index.ts",
+    "migrate": "node src/db/migrate.ts",
+    "review": "node src/cli/review.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",
@@ -31,11 +33,17 @@
     "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
-    "supertest": "^7.3.2"
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.25",
+    "@types/node": "^24.19.5",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "typescript": "^5.9.3"
   },
   "allowScripts": {
     "ffmpeg-static@5.3.0": true,
     "bufferutil": false,
     "utf-8-validate": false
-  }
+  },
+  "type": "module"
 }

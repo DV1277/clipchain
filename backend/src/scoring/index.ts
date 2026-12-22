@@ -1,13 +1,16 @@
-const { probe } = require('./fingerprint');
-const { makeProxy } = require('./proxy');
-const { askGemini } = require('./gemini');
-const { askTwelveLabs } = require('./twelvelabs');
-const { CATEGORIES } = require('./baselines');
-const { fuse } = require('./fuse');
+import { probe } from './fingerprint.ts';
+import { makeProxy } from './proxy.ts';
+import { askGemini } from './gemini.ts';
+import { askTwelveLabs } from './twelvelabs.ts';
+import { CATEGORIES } from './baselines.ts';
+import { fuse } from './fuse.ts';
 
 // Scores one clip. Always resolves: every failure becomes an outcome that does
 // not pay. `deps` exists so tests can replace the models.
-async function analyzeClip({ filePath, declaredCategory, onStage }, deps = {}) {
+type Deps = { prepare?: typeof prepareClip; gemini?: typeof askGemini; twelvelabs?: typeof askTwelveLabs };
+type Job = { filePath: string; declaredCategory?: string | null; onStage?: (stage: string, state: string) => unknown };
+
+async function analyzeClip({ filePath, declaredCategory, onStage }: Job, deps: Deps = {}) {
   const { prepare = prepareClip, gemini = askGemini, twelvelabs = askTwelveLabs } = deps;
   // Progress reporting must never stop or slow down the scoring.
   const report = (stage, state) => Promise.resolve()
@@ -52,4 +55,4 @@ async function prepareClip(filePath) {
   return makeProxy(filePath, await probe(filePath));
 }
 
-module.exports = { analyzeClip };
+export { analyzeClip };
