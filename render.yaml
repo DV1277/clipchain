@@ -23,14 +23,31 @@ services:
         value: production
       - key: FRONTEND_URL
         sync: false
+      # Shared with the website, which sends it with each visitor's address.
+      # Render makes a random one: copy it to PROXY_SECRET in Vercel.
+      - key: PROXY_SECRET
+        generateValue: true
       # Signs sign-in cookies. Render makes a random one; changing it signs
       # everyone out.
       - key: BETTER_AUTH_SECRET
         generateValue: true
+      # Optional. Notifications are on only when all three are set. Make the
+      # pair once with: npx web-push generate-vapid-keys
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT # mailto: address or https: URL people can reach you at
+        sync: false
       # Optional. Google sign-in is offered only when both are set.
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      # Optional. Apple sign-in is offered only when both are set.
+      - key: APPLE_CLIENT_ID
+        sync: false
+      - key: APPLE_CLIENT_SECRET
         sync: false
       - key: PUBLIC_API_URL # only used with local storage; leave empty with S3
         sync: false

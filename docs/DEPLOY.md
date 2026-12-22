@@ -1,6 +1,6 @@
 # Deploying Clipchain
 
-This sets up the same stack the project is designed for: Cloudflare R2 for clips, Neon for Postgres, Render for the API and Vercel for the website. It takes about an hour the first time. Steps were checked against each provider's documentation on 16 December 2026. Dashboards change, so button names may differ slightly.
+This sets up the same stack the project is designed for: Cloudflare R2 for clips, Neon for Postgres, Render for the API and Vercel for the website. It takes about an hour the first time. Steps were checked against each provider's documentation on 16 December 2026, and the request headers on 22 December 2026. Dashboards change, so button names may differ slightly.
 
 Use devnet only. The API refuses to start with `SOLANA_CLUSTER` set to mainnet, and refuses to pay if the RPC server is on mainnet.
 
@@ -15,6 +15,8 @@ You will collect these values as you go. Keep them in a password manager, not in
 | `GEMINI_API_KEY`, `TWELVELABS_API_KEY` | 3 |
 | `ORACLE_SECRET_KEY` (or `TREASURY_SECRET_KEY` in treasury mode) | 4 |
 | API address (`https://....onrender.com`) | 5 |
+| `PROXY_SECRET` (Render makes it) | 5 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_CLIENT_SECRET` (optional) | 6 |
 | Website address | 6 |
 
 ## 1. Cloudflare R2 (clip storage)
@@ -53,7 +55,7 @@ Browsers upload straight to R2, so R2 has to allow your website. Without this ru
 
 11. Select **Save**. Come back and edit this after step 6, when you know the real address.
 
-Videos are sent in parts with `PUT`, from the site's origin only. No `ExposeHeaders` entry is needed: the browser never reads the `ETag` of a part, because the API lists the parts itself. Part links carry no extra headers. `Content-Type` stays allowed for the old single upload.
+Videos are sent in parts with `PUT`, straight from the browser, so `PUT` must be allowed for the site's origin. No `ExposeHeaders` entry is needed: the browser never reads the `ETag` of a part, because the API lists the parts itself. Part links need no extra headers; `Content-Type` is allowed in case a browser adds one.
 
 **Add a safety net for deletion (recommended)**
 
@@ -110,9 +112,12 @@ Then send devnet SOL to the address from [faucet.solana.com](https://faucet.sola
 4. Render asks for each secret. Fill them in from your list. For values you do not have yet:
    - `FRONTEND_URL`: use `http://localhost:3000` for now. You will fix it in step 6.
    - `PUBLIC_API_URL`: leave empty. It is only used when clips are stored on local disk.
+   - `GOOGLE_*` and `APPLE_*`: leave empty for now. Step 6 explains them.
    - `ORACLE_SECRET_KEY`: the key that your program accepts payouts from. `render.yaml` uses program mode and already contains the id of Clipchain's own program, so change that id if you deployed your own. For treasury mode, edit `render.yaml` as its comment says.
 5. Select **Deploy Blueprint**.
 6. When it is live, open `https://YOUR-API.onrender.com/api/health`. You should see `"database":"ok"` and `"cluster":"devnet"`.
+
+Render makes two secrets itself. `BETTER_AUTH_SECRET` signs sign-in cookies; the API will not start in production without it, and changing it signs everyone out. `PROXY_SECRET` is shared with the website: open the service's **Environment** page and copy its value for step 6.
 
 Good to know:
 
@@ -139,18 +144,39 @@ The API can leave scoring to a second process, so the process that opens uploade
 
 ## 6. Vercel (website)
 
+The browser only ever talks to the website. Next.js forwards `/api/*` to the API (the rewrite in `frontend/next.config.js`), so sign-in cookies are first-party. Videos are the exception: they go straight to R2.
+
 1. In [Vercel](https://vercel.com/new), import the GitHub repo.
 2. Set **Root Directory** to `frontend`. This matters: the repo root is not a website. It can only be set here, not in a `vercel.json` file, which is why the repo does not have one. Leave **Include files outside the root directory in the Build Step** turned on (the default): the website reads the `shared/` folder next to it.
 3. Check that the framework is **Next.js**. Leave the build settings alone.
-4. Under **Environment Variables**, add `NEXT_PUBLIC_API_URL` with the value `https://YOUR-API.onrender.com/api`. `NEXT_PUBLIC_SOLANA_RPC_URL` is optional and defaults to the public devnet server.
+4. Under **Environment Variables**, add:
+
+   | Name | Value |
+   |---|---|
+   | `API_ORIGIN` | `https://YOUR-API.onrender.com`, no `/api` and no trailing slash |
+   | `PROXY_SECRET` | The value Render made in step 5 |
+   | `NEXT_PUBLIC_SITE_URL` | The website's address. Add it after the first deploy if you do not know it yet |
+
+   Leave `NEXT_PUBLIC_API_URL` unset. It defaults to `/api`, and pointing it at the API's own address breaks sign-in. `NEXT_PUBLIC_SOLANA_RPC_URL` is optional and defaults to the public devnet server.
 5. Select **Deploy** and copy the website address.
-6. Put that address in two places:
+6. Put that address in three places:
    - Render: service > **Environment** > `FRONTEND_URL`, for example `https://clipchain.vercel.app`, no trailing slash. Save and redeploy.
    - R2: the `AllowedOrigins` value in the CORS rule from step 1.
+   - Vercel: `NEXT_PUBLIC_SITE_URL`. Redeploy.
 
-`NEXT_PUBLIC_` values are built into the site. If you change one, redeploy. Never put a secret in one.
+`NEXT_PUBLIC_` values are built into the site, and so is the address in `API_ORIGIN`'s rewrite. If you change one, redeploy. Never give a secret a `NEXT_PUBLIC_` name.
 
-To change the Root Directory later: project **Settings** > **Build and Deployment** > **Root Directory**. Source: [Vercel docs](https://vercel.com/docs/builds/configure-a-build#root-directory).
+**About `PROXY_SECRET`.** The API sees Vercel as the caller of every forwarded request. `frontend/src/proxy.ts` therefore sends the visitor's address with this secret, and the API counts limits per visitor ([why](ARCHITECTURE.md#who-a-request-is-from)). If it is missing or differs, everyone shares one set of limits. It needs two things from Vercel, both the default: **Automatically expose System Environment Variables** on, and no other proxy in front of Vercel (with Cloudflare, keep the DNS record "DNS only"). The proxy runs on every `/api` request, which counts towards Vercel's usage.
+
+To change the Root Directory later: project **Settings** > **Build and Deployment** > **Root Directory**. Sources: [Root Directory](https://vercel.com/docs/builds/configure-a-build#root-directory), [external rewrites](https://vercel.com/docs/routing/rewrites), [request headers](https://vercel.com/docs/headers/request-headers).
+
+### Sign-in providers
+
+Wallet and passkey sign-in work with no setup. Passkeys are tied to the host name in `FRONTEND_URL`, so choose your domain before people add them.
+
+- **Google:** create an OAuth client of type web application. Redirect URI: `<FRONTEND_URL>/api/auth/callback/google`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Render.
+- **Apple:** needs an Apple Developer account. Return URL: `<FRONTEND_URL>/api/auth/callback/apple`. Set `APPLE_CLIENT_ID` (the Services ID) and `APPLE_CLIENT_SECRET` (a token signed with your Apple key, which expires, so renew it) in Render.
+- **Email codes:** off in production. There is no setting for a sender: one has to be added in code, as an `emailSender` passed to `createApp` (see `backend/src/auth/email.ts`).
 
 ## 7. Custom domain (optional)
 
@@ -166,18 +192,25 @@ To change the Root Directory later: project **Settings** > **Build and Deploymen
 5. In Render, open the service > **Settings** > **Custom Domains** and select **Add Custom Domain**. Enter, for example, `api.clipchain.example.com`.
 6. Add a `CNAME` record that points to your `....onrender.com` address. Remove any `AAAA` record for that name.
 7. Select **Verify** in Render.
-8. Update `NEXT_PUBLIC_API_URL` in Vercel, then redeploy the website.
+8. Update `API_ORIGIN` in Vercel, then redeploy the website.
 
 Sources: [Vercel domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain), [Render DNS](https://render.com/docs/configure-other-dns).
 
 ## 8. Check it works
 
 - [ ] `/api/health` reports the database as ok
-- [ ] From a phone, upload a short clip and reach a score
-- [ ] Demo mode scores a clip and does not offer a payout
+- [ ] From a phone, upload a short clip and reach a score, signed out
+- [ ] Sign in, and the clip is still yours
 - [ ] With a devnet wallet, claim a payout and open it on Explorer
 - [ ] Claiming the same clip again is refused
 - [ ] Uploading the same file again is marked as a duplicate
+- [ ] The API's log does not warn that `PROXY_SECRET` is not set
+- [ ] Limits count you, not Vercel. Run both commands from one computer. The `ratelimit` header of the second shows one request fewer left than the first (`r=19`, then `r=18`). Two equal numbers mean the website is not passing your address on
+
+```bash
+curl -4 -si -X POST https://YOUR-SITE/api/feedback -H 'Origin: https://YOUR-SITE' -H 'Content-Type: application/json' -d '{}' | grep -i '^ratelimit:'
+curl -4 -si -X POST https://YOUR-API.onrender.com/api/feedback -H 'Content-Type: application/json' -d '{}' | grep -i '^ratelimit:'
+```
 
 ## Reviewing held clips
 
@@ -199,8 +232,9 @@ The database locking has been tested on the embedded database only so far, not o
 | Symptom | Likely cause |
 |---|---|
 | Upload fails at once, with a CORS error in the browser console | `AllowedOrigins` in R2 does not exactly match the site address, or `PUT` is not allowed |
-| Every other API call fails with a CORS error | `FRONTEND_URL` in Render does not exactly match the site address |
-| The site calls `localhost:3001` | `NEXT_PUBLIC_API_URL` was missing when Vercel built the site. Add it and redeploy |
+| Sign-in or scoring fails with `forbidden_origin` | `FRONTEND_URL` in Render does not exactly match the site address |
+| Every `/api` call fails on the live site | `API_ORIGIN` was missing or wrong when Vercel built the site. Fix it and redeploy |
+| Visitors hit limits together | `PROXY_SECRET` differs between Render and Vercel, or one of the Vercel conditions in step 6 is not met |
 | The API stops at startup with a message about S3 keys | `S3_BUCKET` is set but a key is missing |
 | Claims return `payout_unavailable` | The payout key is missing, or the wallet or vault is out of devnet SOL |
 | Claims return `daily_cap_reached` | The daily limit was hit. See `BOUNTY_DAILY_CAP_LAMPORTS` |

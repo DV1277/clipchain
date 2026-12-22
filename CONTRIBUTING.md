@@ -9,9 +9,9 @@ Thanks for looking. This is a small project run by one student, so replies may t
 ## Making a change
 
 1. For anything bigger than a small fix, open an issue first so we can agree on it.
-2. Set up the project with the [README quick start](README.md#quick-start).
+2. Set up the project with the [README quick start](README.md#quick-start). With `ANALYZER=fake` in `backend/.env` the whole flow runs on your computer for free: upload, score, sign-in, and a devnet claim if you add a faucet-funded key. Never use `ANALYZER=fake` on a real server; the API refuses it when `NODE_ENV=production`.
 3. Keep changes small and focused. Add a test if you change behaviour in the backend or the program.
-4. Run `npm test` and `npm run build` from the repo root.
+4. Run `npm test` and `npm run build` from the repo root, and `npm run typecheck` in `backend/`.
 5. Open a pull request that says what changed and why.
 
 ## Ground rules

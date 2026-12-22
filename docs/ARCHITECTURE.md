@@ -12,7 +12,7 @@
 | Bounty program | `onchain/` | Rust, Anchor. Deployed on devnet |
 | Shared rules | `shared/` | Rarity classes, bounty formula and API types, read by both the API and the website |
 
-By default the API is one process. It scores clips from a job queue (two at a time), settles payouts every 30 seconds and deletes expired clips every 6 hours. With `SCORING_WORKER=separate` and a shared Postgres, scoring and deletion move to `npm run worker`, so the process that opens uploaded videos never holds the payout key.
+By default the API is one process. It scores clips from a job queue (two at a time), settles payouts every 30 seconds, and every 6 hours deletes expired clips and old temporary accounts. With `SCORING_WORKER=separate` and a shared Postgres, scoring and deletion move to `npm run worker`, so the process that opens uploaded videos never holds the payout key.
 
 ## Clip lifecycle
 
@@ -33,16 +33,14 @@ stateDiagram-v2
 2. The browser sends the parts straight to the bucket, in any order. In local development it sends them to the API, to links that are signed and expire the same way.
 3. To resume after a reload or a dropped connection, the browser asks what has arrived (`GET /uploads/:id`) and for fresh links (`POST /uploads/:id/parts`). To finish, it calls `/complete` with no body. The server lists the parts itself, so the browser never reads ETag headers, and checks that every part is there and that they add up to the declared size.
 4. The browser sends `confirmed: true`, the trim points if it did not cut the video itself, and `sourceKey`, a sampled hash of the video that was picked (`POST /clips/:id/score`). No title, category or wallet is asked for.
-5. The server checks the real file size and the daily limits, records when consent was given, and queues the clip.
+5. The server checks the real file size and the daily limits, records when consent was given, and queues the clip. From here no upload link can change the file.
 6. The worker downloads it and works out `upload_key`, the same sampled hash of the file that arrived. If another clip already holds that video (see [duplicate rules](#duplicate-rules)), this one ends here, before any AI.
 7. With trim points, the worker cuts that part out: the pictures are copied untouched when the cut starts on a keyframe, and converted to the models' size otherwise. The length limit applies to the kept part. The cut file then replaces the upload and the original is deleted. It takes one still frame (JPEG, at most 720 pixels on the long side, stored privately).
 8. An exact copy of an earlier clip is refused here, before any AI is used. Then the worker calls the AI models and, at the same time, fingerprints the clip. A near copy is refused when the result is saved, so it costs one AI call but is never paid. A copy made by the browser only has its metadata removed again; anything else is converted on the server, which takes about a minute instead of seconds. If the main Gemini model fails, a second Gemini model is tried before Gemini counts as unavailable.
 9. When the models agree on how rare the clip is, their name for the event becomes its title. A title the owner typed is never replaced. The category they named picks the examples on the receipt.
 10. The website checks the clip every 2 seconds until it is finished. `chewStage` says which real step it is on: `reading_frames` (download, cut and still), `hunting_copies` (fingerprint) or `weighing_odds` (the models and the score).
 
-The old way in still works while the old website uses it: one `PUT` of the whole file, using the `upload` link that `POST /uploads` also returns, then `POST /clips/:id/process` with a title, category, location and wallet, where a `null` wallet means demo mode.
-
-For local development, `ANALYZER=fake` replaces both models with made-up readings chosen by the file's hash, so the whole flow runs with no keys. The server refuses it when `NODE_ENV=production`.
+For local development, `ANALYZER=fake` replaces both models with made-up readings chosen by the file's hash, so the whole flow runs with no AI keys and no cost. The server refuses it when `NODE_ENV=production`.
 
 Jobs are rows in the `jobs` table. A worker takes one with `FOR UPDATE SKIP LOCKED` and holds it with a 90-second lease that it renews every 30 seconds. If a worker stops mid-clip, the lease runs out and any worker takes the job over. After three attempts a clip is marked as `error`.
 
@@ -60,9 +58,17 @@ The website passes `/api/*` on to the API (`API_ORIGIN` in `frontend/next.config
 
 Deleting a clip or an account removes the video, title and result. The row stays with the file fingerprints and any payment, so the same file cannot be paid again.
 
+A temporary account that is 7 days old and holds no clip is deleted with its sessions (`backend/src/clips/retention.ts`). An upload that can still be sent in counts as a clip.
+
+## Who a request is from
+
+Limits are counted per IP address, stored only as a keyed hash. The website forwards `/api` to the API, so the API would see the website's host as every caller. Vercel does send the visitor's address in `x-real-ip` and `x-forwarded-for`, but the API cannot believe those: its own proxy adds hops after them, the website's host has no fixed network to trust, and anyone can call the API directly with headers they made up.
+
+So the website's proxy (`frontend/src/proxy.ts`) copies `x-real-ip` into `x-clipchain-client-ip` and adds `x-clipchain-proxy-secret`, the value of `PROXY_SECRET`. It overwrites both, whatever the browser sent. The API (`backend/src/lib/ip.ts`) uses the address only when the secret matches, then removes both headers. Every other request is judged by the address the trusted proxies report, as before. The address is passed on only on Vercel, which writes `x-real-ip` itself.
+
 ## API
 
-All paths start with `/api`. Errors look like `{ "error": { "code": "...", "message": "..." } }`, except under `/api/auth`, which answers `{ "code": "...", "message": "..." }`. Request and response types for the account and claim routes are in `shared/account.ts`.
+All paths start with `/api`. Errors look like `{ "error": { "code": "...", "message": "..." } }`, except under `/api/auth`, which answers `{ "code": "...", "message": "..." }`. Request and response types for the account and claim routes are in `shared/account.ts`. The browser calls these on the website, which forwards them.
 
 | Method and path | Purpose |
 |---|---|
@@ -74,22 +80,24 @@ All paths start with `/api`. Errors look like `{ "error": { "code": "...", "mess
 | `POST /uploads/:id/parts` | Fresh links for some parts |
 | `POST /uploads/:id/complete` | Join the parts |
 | `PUT /uploads/local/:clipId/parts/:n` | Receive one part. Local storage only |
-| `PUT /uploads/local/:clipId` | Receive a whole file (old website). Local storage only |
 | `POST /clips/:id/score` | Confirm, give trim points and start scoring |
-| `POST /clips/:id/process` | Old website: submit details and start scoring |
 | `GET /clips/:id` | Status, receipt and payout. Anyone with the ID can read it. Never includes the video. The wallet and the still frame are shown to the owner only |
 | `GET /clips/:id/still` | The still frame. Owner only |
-| `POST /claims/challenge` | Get a message to sign |
-| `POST /claims` | Send the signature and claim the bounty |
 | `POST /feedback` | Say whether the score felt right |
 | `/auth/*` | Google, Apple, email code, passkey, wallet (`/auth/siws/nonce`, `/auth/sign-in/siws`), sign out |
 | `GET, PATCH, DELETE /me` | Profile and handle, delete the account |
+| `GET /me/export` | Download your data as `clipchain-data.json`. Not for temporary accounts |
 | `DELETE /me/methods/:kind/:id` | Remove a way to sign in, never the last one |
 | `GET, POST, DELETE /me/wallets` | Wallets. `PUT /me/wallets/:address/primary`, `POST /me/wallets/join` |
 | `GET /clips` | Your own clips, newest first, a page at a time |
 | `PATCH, DELETE /clips/:id` | Rename or delete your clip |
 | `POST /clips/:id/claim` | Pay a wallet verified on your account |
 | `POST /handoffs`, `GET /handoffs/:code`, `POST /handoffs/:code/claim` | A one-time link to claim on another device |
+| `GET, POST, DELETE /clips/:id/share`, `GET /shares` | Ask to put your clip in Watch, see where it stands, take it down |
+| `GET /feed` | Watch, 10 clips at a time |
+| `POST /clips/:id/call` | Guess `rare` or `seen`, then see the score |
+| `POST /reports`, `GET /reports/:ticket` | Report a clip. No account needed |
+| `/admin/*` | Queues and decisions. Admins only |
 
 A clip that belongs to an account can only be uploaded to, scored and pictured by that account. To anyone else its upload looks like it does not exist. The request shapes are in [`shared/flow.ts`](../shared/flow.ts).
 
@@ -108,10 +116,13 @@ A clip that belongs to an account can only be uploaded to, scored and pictured b
 
 | Claim error | Status | Meaning |
 |---|---|---|
-| `bad_signature` | 401 | The signature does not match |
-| `wallet_mismatch` | 403 | A different wallet submitted the clip |
+| `bad_signature` | 401 | The signature does not match (one-time link) |
+| `invalid_message` | 400 | The signed message is not the link's |
+| `wallet_not_verified` | 403 | The wallet is not on your account |
+| `not_found` | 404 | No such clip, or it is not yours |
 | `already_claimed` | 409 | This clip was already paid |
-| `challenge_expired` | 410 | The message is older than 5 minutes or was used |
+| `handoff_not_found` | 404 | The link is wrong, or a newer one replaced it |
+| `handoff_expired`, `handoff_used` | 410 | The link is older than 10 minutes or was used |
 | `not_eligible` | 422 | The clip cannot be paid |
 | `daily_cap_reached` | 429 | The daily payout limit was reached |
 | `payout_unavailable` | 503 | No key, no funds, or the network is down. Nothing was sent |
@@ -122,16 +133,50 @@ A clip that belongs to an account can only be uploaded to, scored and pictured b
 |---|---|
 | `clips` | Upload details, owner, title, category, location, wallet, trim points, still frame, source keys, fingerprints, score, receipt, status |
 | `claims` | One row per paid clip: wallet, amount, signature, status. `clip_id` and `clip_hash` are both unique |
-| `claim_challenges` | Messages waiting to be signed |
+| `claim_challenges` | Left from the old claim flow. Nothing writes to it now |
 | `users`, `sessions`, `accounts`, `passkeys`, `verifications` | Better Auth: people, sign-ins and one-time values |
 | `wallets` | Wallets proven by a signature, one primary per account |
 | `handoffs` | One-time claim links, by the hash of their code |
 | `rate_limits`, `auth_limit_hits` | Sign-in limits |
 | `feedback` | Answers to the feedback questions |
 | `app_settings` | The random salt used to hash IP addresses |
-| `rate_limits` | Hourly request counts per limit and hashed IP address, shared by every server |
+| `shares` | One per shared clip: state, title, place, the copy's file names, who decided |
+| `calls` | One guess per person per clip |
+| `reports` | Ticket, clip, reason, details, contact, due time, state |
+| `audit_log` | Who did what, and when. Add only |
+| `request_limits` | Hourly request counts per limit and hashed IP address, shared by every server |
 
 Scores are stored as whole tenths (8.7 is `87`) and amounts as lamports, so no money maths uses decimals.
+
+## Watch
+
+The public feed, in `backend/src/watch/`, off until `SHARING_OPEN` and `WATCH_OPEN` are `true`. Request and response types are in [`shared/watch.ts`](../shared/watch.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> asked: owner asks
+  asked --> live: person approves, then the copy is made
+  asked --> refused: person refuses
+  live --> asked: urgent report, hidden
+  live --> taken_down: owner or admin
+  refused --> asked: owner asks again
+  taken_down --> asked: owner asks again
+```
+
+1. The owner asks. The share waits as `asked`.
+2. A person approves. That queues a `copy` job in the same `jobs` table as scoring. The worker makes a 720p H.264 file with no metadata and a poster frame, stores them privately beside the originals, then publishes them to the public store. Only then is the share `live`. After three failed tries it goes back to the queue with the reason.
+3. The private copy lets a hidden clip be restored after the original is deleted (30 days). Taking a clip down deletes both copies.
+4. Every 10 minutes the worker sweeps: it deletes files that should be gone and queues copies that have no job.
+
+The feed lists `live` shares, newest or rarest first, never two in a row from one person. Items carry their own ID, not the clip's. An urgent report hides the clip; keeping it brings it back, and taking it down stops it being shared again.
+
+**Flashing.** While scoring, and again on the copy if that was missed, the worker looks for more than three large brightness swings in any second over at least an eighth of the picture, and sets `clips.flashes`.
+
+**Examples.** `npm run example -- <file> --title --credit --licence --source` imports an openly licensed clip. It is scored like any other, marked as an example, credited and never paid.
+
+**Admins.** `npm run admin -- grant <handle or email>` (and `revoke`). Held clips follow the same rules in the admin queue as in `npm run review`.
+
+A separate worker needs the public store's settings, and its database login must be able to write `shares` as well as `clips` and `jobs`. It never needs `claims`, `wallets` or a payout key.
 
 ## Claims, and why the signature is saved before sending
 
@@ -139,7 +184,7 @@ The risk is paying twice. Suppose the server sends SOL and crashes before record
 
 A Solana transaction's signature is known as soon as it is signed, before it is sent. So the order is:
 
-1. **Reserve.** In one locked database transaction: check who is asking (a signed challenge, the clip's owner with a wallet verified on their account, or a one-time link), check the daily cap and create the claim.
+1. **Reserve.** In one locked database transaction: check who is asking (the clip's owner with a wallet verified on their account, or a one-time link), check the daily cap and create the claim.
 2. **Sign** the transfer without sending it.
 3. **Save the signature**, only if the claim does not have one yet. If two requests race, one wins and the other drops its unsent transfer.
 4. **Send**, then follow the status.
@@ -168,12 +213,12 @@ Two clips match if their files are identical (SHA-256), their frame fingerprints
 
 | Earlier clip | Blocks a new copy? |
 |---|---|
-| Scored, with a wallet | Yes, even if the score was too low to be paid |
+| Scored | Yes, even if the score was too low to be paid |
 | Rejected by a person | Yes |
 | Held for review | Yes, unless it was held only because Gemini or TwelveLabs was unavailable |
-| Demo, failed, unscorable or itself a duplicate | No |
+| Failed, unscorable or itself a duplicate | No |
 
-Without this, the same file could be sent again and again until it scored higher. Demo clips are not checked, so trying a clip without a wallet does not cost you the bounty.
+Without this, the same file could be sent again and again until it scored higher. Clips marked as demo are left over from the old website: they are never paid, never checked and block nothing.
 
 The file and frame checks run twice: before the AI models are called, and again under a lock when the result is saved. This covers two copies that arrive at the same time. The same-video check runs once, before the models.
 

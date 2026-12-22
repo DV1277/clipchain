@@ -1,6 +1,6 @@
 # Clipchain
 
-Upload a short clip of something rare. Two AI models judge how rare it is, you see exactly why it got its score, and a high enough score earns a bounty in devnet SOL.
+Upload a short clip of something rare. Two AI models judge how rare it is, you see exactly why it got its score, and a clip that scores high enough can claim a bounty in devnet SOL.
 
 Devnet is Solana's test network. **Devnet SOL has no cash value**, and Clipchain does not support mainnet.
 
@@ -13,20 +13,21 @@ Devnet is Solana's test network. **Devnet SOL has no cash value**, and Clipchain
 
 ## How a clip gets its score and payout
 
-1. **Upload.** Connect a wallet, or choose demo mode to be scored without being paid. Clips can be up to 60 seconds and 100 MB.
+1. **Upload.** Choose a video. No wallet or account is needed to get a first score. The scored part can be up to 60 seconds, and the file up to 100 MB.
 2. **Check.** The server confirms the file is a video and compares it with earlier clips. Copies are rejected, including most re-encoded ones.
 3. **Score.** Gemini and TwelveLabs watch the clip separately. Each names the event and picks one of five classes, from common to once in a lifetime. Fixed maths turns their answers into a score from 0 to 10.
 4. **Receipt.** You see what each model saw, how far they agreed, and every step of the maths.
-5. **Claim.** If a clip scores 6.0 or more, the wallet that submitted it signs a message. The server then sends the bounty and links the transaction.
+5. **Claim.** If a clip scores 6.0 or more, you sign in, add a wallet by signing a message with it, and claim. The server then sends the bounty to that wallet and links the transaction.
 
-If the models are more than one class apart, if one of them gives no answer, or if either doubts that the clip is original footage, nothing is paid automatically. A person can then approve or reject it. Demo clips are not reviewed.
+If the models are more than one class apart, if one of them gives no answer, or if either doubts that the clip is original footage, nothing is paid automatically. A person can then approve or reject it.
 
 The bounty is `score² × 0.001` SOL, so 6.0 pays 0.036 and 9.0 pays 0.081. Details: [docs/SCORING.md](docs/SCORING.md).
 
 ```mermaid
 flowchart LR
-  B["Browser<br/>Next.js"] -- "1. clip" --> S[("Clip storage<br/>R2 or local disk")]
-  B -- "2. details, claim" --> A["API<br/>Express"]
+  B["Browser"] -- "1. clip, in parts" --> S[("Clip storage<br/>R2 or local disk")]
+  B -- "2. score, claim" --> W["Website<br/>Next.js"]
+  W -- "/api" --> A["API<br/>Express"]
   A -- "reads clip" --> S
   A <--> D[("Postgres<br/>or PGlite")]
   A -- "small copy" --> G["Gemini"]
@@ -36,7 +37,7 @@ flowchart LR
 
 ## Quick start
 
-You need Node.js 22.18 or newer, a [Gemini API key](https://aistudio.google.com/apikey) and a [TwelveLabs](https://www.twelvelabs.io) API key. The database is embedded and clips are stored on your disk, so there is nothing else to set up.
+You need Node.js 22.18 or newer. Nothing else: the database is embedded, clips are stored on your disk, and `ANALYZER=fake` stands in for the AI models, so it costs nothing.
 
 ```bash
 git clone https://github.com/DV1277/clipchain.git
@@ -45,11 +46,10 @@ npm run install:all
 cp backend/.env.example backend/.env
 ```
 
-Put your two keys in `backend/.env`:
+In `backend/.env`, set:
 
 ```
-GEMINI_API_KEY=...
-TWELVELABS_API_KEY=...
+ANALYZER=fake
 ```
 
 Then start the API and the website:
@@ -58,9 +58,13 @@ Then start the API and the website:
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and choose **Try without a wallet**. Each clip you score uses quota from both AI providers.
+Open [http://localhost:3000](http://localhost:3000) and choose a video. It goes up in parts, is checked against earlier clips, gets a made-up score and receipt, and has its own page. Different files land on different scores, and some are held for review ([below](#reviewing-held-clips)). The same file a second time is a duplicate.
 
-To send payouts as well, add a funded devnet key. See [step 4 of the deployment guide](docs/DEPLOY.md#4-solana-devnet-wallet). Without one, scoring works and claims are refused.
+For the rest of the flow:
+
+- **Sign in** with a wallet, an email code or a passkey. Locally the email code is printed in the API's output. Google and Apple need your own client ids.
+- **Claim** a bounty with a devnet key in the server: see [step 4 of the deployment guide](docs/DEPLOY.md#4-solana-devnet-wallet). Devnet SOL is free from the faucet. Without a key, scoring works and claims are refused.
+- **Real scores:** set `ANALYZER=live` with a [Gemini API key](https://aistudio.google.com/apikey) and a [TwelveLabs](https://www.twelvelabs.io) API key. Each clip then uses quota from both.
 
 ### Settings
 
@@ -115,7 +119,7 @@ The project is set up for Render (API), Vercel (website), Neon (Postgres) and Cl
 
 - Devnet only. The code and the program have not been audited.
 - The AI models can be wrong together, and they cannot reliably detect staged or generated footage.
-- Nobody can prove who filmed a clip. The first wallet to submit a file wins.
+- Nobody can prove who filmed a clip. The first person to submit a file wins.
 - The server decides the score, so whoever controls the server controls payouts, up to the daily cap in program mode.
 - The database locking that prevents double payments has been tested on the embedded database only, not yet on a hosted Postgres.
 
@@ -126,7 +130,8 @@ More in [docs/SECURITY.md](docs/SECURITY.md). What is stored and who receives yo
 - Mainnet or real-money payouts
 - NFTs, a marketplace or royalties
 - Bounties funded by anyone other than the project
-- User accounts, or a web page for reviewers (review is a command-line tool)
+- Sign-in and claim screens on the website. The API for them is in place
+- A web page for reviewers (review is a command-line tool)
 - Reliable detection of fake or AI-generated video
 - A mobile app
 

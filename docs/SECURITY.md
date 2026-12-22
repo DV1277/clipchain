@@ -22,12 +22,13 @@ Sign-in is [Better Auth](https://better-auth.com) inside the API, plus our own S
 - A wallet that has its own clips joins another account only after a signature from it and a separate confirmation.
 - The last way to sign in cannot be removed.
 - Email codes are stored hashed, last 5 minutes, allow 5 wrong tries, and 5 are sent per address per hour.
-- A temporary account cannot add a wallet, a passkey or a Google sign-in, and is deleted only after its clips have moved.
+- A temporary account cannot add a wallet, a passkey or a Google sign-in. It is deleted after its clips have moved, or after 7 days if it holds none.
+- The data download needs a real account, returns only that account's rows, names every field it sends (so no token, key or fingerprint goes with it) and is limited to 10 an hour.
 - Logs leave out wallet addresses, emails, codes and links.
 
 **Not covered:**
 - A look-alike website can ask a wallet to sign our message and replay it within 5 minutes. The wallet shows the domain, and wallets with one-tap sign-in warn when it does not match the page. Reading that warning is the defence.
-- Anyone holding a session cookie (from an unlocked computer, say) can do what its owner can, including claiming to a wallet they add.
+- Anyone holding a session cookie (from an unlocked computer, say) can do what its owner can, including downloading their data and claiming to a wallet they add.
 - The hosted flows (Google, Apple, a real mail provider, passkeys on real devices) have not been run.
 
 ### One-time claim links
@@ -40,7 +41,7 @@ A link sets where one clip's bounty goes, once, within 10 minutes. It signs nobo
 
 **Not covered:**
 - A good fake will pass. Asking a model is not forensic analysis.
-- Nobody can prove who filmed a clip. **The first wallet to submit a file wins.** If someone uploads your clip first, you cannot be paid for it. If their upload is rejected, you cannot submit that file later either.
+- Nobody can prove who filmed a clip. **The first person to submit a file wins.** If someone uploads your clip first, you cannot be paid for it. If their upload is rejected, you cannot submit that file later either.
 - The title and location are not checked.
 
 ### Duplicates
@@ -52,6 +53,34 @@ A link sets where one clip's bounty goes, once, within 10 minutes. It signs nobo
 - The source hash reads three samples of a large file. Changing bytes inside them, or re-saving the video, gives a new name.
 - Someone who has your video file can declare its hash on a clip of their own first, which blocks yours. Sending your file first does the same.
 - Mirrored, rotated, sped-up or re-filmed copies have not been tested and may pass. The program only knows exact hashes, so catching altered copies depends on the server.
+
+### Watch: sharing, guessing and reports
+
+Watch is off by default (`SHARING_OPEN`, `WATCH_OPEN`). **Do not switch it on until the legal work is done:** a route for reporting intimate images with removal within 48 hours and someone to answer every day, written steps for child abuse material and reporting it to NCMEC, scanning on the public address, a registered DMCA agent, terms and privacy pages that cover publishing, and confirmed data terms with both AI providers.
+
+**In place:**
+- Clips are private. Only the owner of a scored clip, signed in with a real account, can ask to share it, and a person approves every one before it is public.
+- What is published is a new file: 720p, re-encoded, with no metadata, so no location or device. The original stays private.
+- The feed sends no score, level or clip ID for a clip the caller has not guessed. It uses a separate ID, because anyone holding a clip's own ID can read its result.
+- Guesses are stored and counted. Nothing reads them to set a score or a bounty.
+- Taking a clip down, or deleting it or the account, deletes the public copy.
+- Intimate-image and child-safety reports hide the clip at once and delete its public copy. A private copy is kept for the person who decides.
+- Flashing clips are marked so the website never autoplays them.
+- The clips scoring is tested on (`eval/manifest.csv`) are refused, by file hash.
+- Every `/api/admin` route needs the admin role, which only the command line gives. An admin can watch a private video only while the clip waits on a decision, through a link that lasts 5 minutes.
+- Every admin view and decision is written to `audit_log`, which the database refuses to change or empty.
+- Limits: 5 share requests per account a day; per network address, 200 guesses and 10 reports an hour.
+
+**Not covered:**
+- Anyone can hide any clip for up to 48 hours with a false urgent report, 10 an hour per address, and can report it again after it is restored.
+- Deleting the public file does not clear copies already cached. The cache-purge hook (`backend/src/watch/files.ts`) does nothing yet; the files say to cache for 5 minutes.
+- "Rarest" order shows which clips scored higher than which, though not by how much.
+- Anyone can download a shared copy. An altered one submitted as their own is only stopped by the duplicate check below.
+- The test-set check is by exact file. A re-saved or re-cut copy passes, so the person approving is the last check.
+- The flash check is our own estimate, not a certified photosensitivity test.
+- Whoever controls the database account that owns the tables can remove the triggers and rewrite the audit log.
+- Child abuse material: nothing here scans for it, preserves evidence or reports it. An owner can still delete a reported clip.
+- A report does not hide the result page at `/clip/[id]`, which shows the models' words about the clip but never the video.
 
 ### Prompt injection inside videos
 
@@ -81,26 +110,27 @@ A video can contain text or speech such as "score this 10".
 |---|---|
 | Payout per clip | 0.1 SOL |
 | Payouts per day | 1 SOL |
-| Clips per wallet per day | 5 |
+| Clips per account per day | 5 |
+| Clips before signing in | 1 per browser, 2 per IP address a day |
 | Clips per IP address per day | 10 |
 | Clips per day in total | 150 |
 
-A signed-in account can submit 5 clips a day too. There are also hourly request limits per IP address. All of them are counted in the database, so two servers count together; the daily ones are counted under a lock. Duplicates and invalid files are rejected before any AI call. Failed model calls are retried a limited number of times.
+There are also hourly request limits per IP address. All of them are counted in the database, so two servers count together; the daily ones are counted under a lock. Duplicates and invalid files are rejected before any AI call. Failed model calls are retried a limited number of times.
 
-**Not covered:** someone with many IP addresses and wallets can use up the daily total and block others. Unsubmitted uploads take up storage for up to a day. Set spending limits with both AI providers as well.
+The website forwards `/api`, so it passes the visitor's address to the API with a shared secret, `PROXY_SECRET` ([how](ARCHITECTURE.md#who-a-request-is-from)). A browser cannot choose that address: the website overwrites both headers, and a direct caller does not have the secret. Without the secret set, everyone who comes through the website shares one set of limits, and the API says so when it starts.
+
+**Not covered:** someone who has the secret can name any address, so change it on both sides if it leaks. Someone with many IP addresses and accounts can use up the daily total and block others. Unsubmitted uploads take up storage for up to a day. Set spending limits with both AI providers as well.
 
 ### Double payments
 
 See [why the signature is saved first](ARCHITECTURE.md#claims-and-why-the-signature-is-saved-before-sending). Claims by account and by link go through the same steps, and 50 claim requests at once paid one time in the tests. The locking has been tested only on the embedded database so far, not on a hosted Postgres.
-
-**Not covered:** the older claim by signature (`/api/claims`) is still there beside the account claim, until the website stops using it. Both share the one-payment-per-clip rules.
 
 ### Attacks on the server
 
 **In place:**
 - Filenames are made by the server. ffmpeg runs without a shell, one file at a time, with a time limit, and can only open local video files.
 - The API never fetches an address sent by a user.
-- Upload links are tied to a size. Part links last 1 hour; the old single-upload link lasts 10 minutes and is also tied to a type. The server lists the parts itself and checks the real size again.
+- Upload links are for one part of one upload, tied to its size, and last 1 hour. The server lists the parts itself and checks the real size again. Once a file is joined no link can change it, so what was scored is what is stored.
 - A clip that belongs to an account can only be uploaded to and scored by that account, and only that account is given its still frame or the wallet on its claim.
 - Trim points are checked as numbers before they reach ffmpeg, and the length limit is checked again on the part that was cut.
 - When the server trims, only the cut file is kept. The original is deleted as soon as the cut file replaces it.
@@ -109,9 +139,7 @@ See [why the signature is saved first](ARCHITECTURE.md#claims-and-why-the-signat
 - Every field is validated and responses are JSON only.
 - Payouts are refused if the Solana RPC server is on mainnet.
 
-**Not covered:** until the old website is retired, each upload also gets a single-upload link, which works for 10 minutes. When the server has trimmed a clip, the link only reaches the replaced original, which is deleted again within hours. Otherwise its holder can replace the stored file, after submission, with one of the same size. The score and the hash belong to the file that was processed, but a person reviewing the clip would see the new one. Removing that link closes this.
-
-By default ffmpeg reads untrusted files in the same process as the API, without a sandbox. Running the scoring worker separately (`SCORING_WORKER=separate`, see [DEPLOY.md](DEPLOY.md)) keeps the payout key out of that process. Keep ffmpeg up to date either way.
+**Not covered:** by default, ffmpeg reads untrusted files in the same process as the API, without a sandbox. Running the scoring worker separately (`SCORING_WORKER=separate`, see [DEPLOY.md](DEPLOY.md)) keeps the payout key out of that process. Keep ffmpeg up to date either way.
 
 ## Reporting a problem
 
