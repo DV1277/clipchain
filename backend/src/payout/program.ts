@@ -1,8 +1,11 @@
-import { BorshAccountsCoder, BorshInstructionCoder, type Idl } from '@anchor-lang/core';
+// Anchor is CommonJS. Node 22 cannot read its named exports, so take the default.
+import anchor, { type Idl } from '@anchor-lang/core';
 import { type Connection, type Keypair, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { bountyLamports } from './formula.ts';
 import idlJson from './idl.json' with { type: 'json' };
+
+const { BorshAccountsCoder, BorshInstructionCoder } = anchor;
 
 // The JSON's literal types are narrower than Anchor's Idl type, but it is the
 // file `anchor build` wrote for this program.

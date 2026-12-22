@@ -10,10 +10,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
-import { BN } from '@anchor-lang/core';
+import anchor from '@anchor-lang/core';
 import { bountyLamports } from '../src/payout/formula.ts';
 import idl from '../src/payout/idl.json' with { type: 'json' };
 import { createProgramDriver, programClient } from '../src/payout/program.ts';
+
+const { BN } = anchor;
 
 const PROGRAM_SO = path.join(import.meta.dirname, '../../onchain/target/deploy/clipchain_bounty.so');
 const LOADER = new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111');
