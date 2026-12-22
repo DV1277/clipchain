@@ -86,6 +86,6 @@ export interface Clip {
   receipt: Receipt | null
   payout: { eligible: boolean; lamports: number; sol: number; reason: string | null } | null
   claim: Claim | null
-  duplicate: { kind: 'exact' | 'near'; similarity: number } | null
+  duplicate: { kind: 'exact' | 'near' | 'source'; similarity: number } | null
   message: string | null
 }
