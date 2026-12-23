@@ -199,6 +199,22 @@ Wallet and passkey sign-in work with no setup. Passkeys are tied to the host nam
 - **Apple:** needs an Apple Developer account. Return URL: `<FRONTEND_URL>/api/auth/callback/apple`. Set `APPLE_CLIENT_ID` (the Services ID) and `APPLE_CLIENT_SECRET` (a token signed with your Apple key, which expires, so renew it) in Render.
 - **Email codes:** off in production. There is no setting for a sender: one has to be added in code, as an `emailSender` passed to `createApp` (see `backend/src/auth/email.ts`).
 
+## 6b. Netlify (website), instead of Vercel
+
+The live site runs on Netlify at `cryptoisnotdead.tech`. Use either Vercel or Netlify, not both.
+
+1. In Netlify, add a site from the GitHub repo, branch `main`, with **Base directory** `frontend`. The build command, publish folder, Node version and the Next.js plugin come from `frontend/netlify.toml`, which wins over the dashboard.
+2. Under **Site configuration** > **Environment variables**, add:
+   - `API_ORIGIN`: the Render address, for example `https://clipchain-api.onrender.com`. Read when the site is built, so redeploy after changing it.
+   - `PROXY_SECRET`: the same value as on Render.
+   - `CLIENT_IP_HEADER`: `x-nf-client-connection-ip`, the header Netlify sets to the visitor's address. Without it every visitor shares one set of limits.
+   - `NEXT_PUBLIC_SITE_URL`: `https://cryptoisnotdead.tech`.
+   Do not set `NEXT_PUBLIC_API_URL`.
+3. **Domain management**: add the domain. At the registrar, the apex `A` record points to Netlify's load balancer (`75.2.60.5`) and `www` is a `CNAME` to the site's `netlify.app` name. Netlify issues the certificate.
+4. On Render, set `FRONTEND_URL` to `https://cryptoisnotdead.tech` (no trailing slash). Wallet sign-in messages name this domain, so it must match the address people use.
+
+The website's proxy (`src/proxy.ts`) runs as a Netlify edge function on every request. Sources: [Next.js on Netlify](https://docs.netlify.com/frameworks/next-js/overview/), [file-based configuration](https://docs.netlify.com/configure-builds/file-based-configuration/), [external DNS](https://docs.netlify.com/domains-https/custom-domains/configure-external-dns/).
+
 ## 7. Custom domain (optional)
 
 **Website**

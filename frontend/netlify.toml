@@ -1,0 +1,14 @@
+# Netlify builds the website from frontend/ (the site's base directory). The
+# API runs elsewhere (render.yaml); the website forwards /api to API_ORIGIN
+# (next.config.js). Settings here win over the ones in Netlify's dashboard.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Runs the Next.js server parts (pages rendered on request, /api forwarding,
+# src/proxy.ts) as Netlify functions. Without it only static files are served.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

@@ -18,9 +18,12 @@ export function proxy(request: NextRequest) {
   headers.delete(IP_HEADER)
 
   const secret = process.env.PROXY_SECRET
-  // Only Vercel's own header is believed: Vercel writes it over whatever the
-  // browser sent. Elsewhere a browser could choose it, so nothing is passed on.
-  const ip = process.env.VERCEL ? request.headers.get('x-real-ip') : null
+  // Only a host's own header is believed, because the host writes it over
+  // whatever the browser sent: x-real-ip on Vercel, and on Netlify the one
+  // named in CLIENT_IP_HEADER (x-nf-client-connection-ip). Anywhere else a
+  // browser could choose it, so nothing is passed on.
+  const header = process.env.CLIENT_IP_HEADER || (process.env.VERCEL ? 'x-real-ip' : null)
+  const ip = header ? request.headers.get(header) : null
   if (secret && ip) {
     headers.set(SECRET_HEADER, secret)
     headers.set(IP_HEADER, ip)
