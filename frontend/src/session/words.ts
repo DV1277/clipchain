@@ -28,6 +28,7 @@ const WORDS: Record<string, string> = {
   wallet_not_verified: 'That wallet isn’t on your account yet. Add it first.',
   not_eligible: 'This block has no bounty to claim.',
   already_claimed: 'This one has already been claimed.',
+  clip_blocked: 'This clip was taken down after a report, so its bounty can’t be claimed.',
   daily_cap_reached: 'Today’s bounties are all sent, so nothing was sent to you. Try again tomorrow.',
   payout_unavailable: 'Payouts are off right now. Nothing was sent. Try again later.',
   handoff_not_found: 'This link doesn’t work. Make a new one on the other screen.',

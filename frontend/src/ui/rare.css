@@ -187,6 +187,7 @@
 .r-tick__box:focus-visible {
   outline: 2px solid var(--color-tox);
   outline-offset: 3px;
+  clip-path: none; /* the cut corners would cut the ring off */
 }
 .r-tick__mark {
   color: var(--color-void);

@@ -1,4 +1,5 @@
 'use client'
+import dynamic from 'next/dynamic'
 import { useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import { Button, Glitch, HoldButton, Scramble, Sheet, Tape, TextField, TickBox, TierCard, type Tier } from '@/ui'
@@ -9,7 +10,12 @@ import type { World } from '@/stage/world'
 import { GooBox } from '@/goo/GooBox'
 import VerdictLab from './VerdictLab'
 import AccountLab from './AccountLab'
+import WatchLab from './WatchLab'
 import './lab.css'
+
+// Their states are dated from now, so they are only drawn in the browser.
+const AdminLab = dynamic(() => import('./AdminLab'), { ssr: false })
+const ReportLab = dynamic(() => import('./ReportLab'), { ssr: false })
 
 const TIERS: Tier[] = [
   { name: 'Common', from: '0+', line: 'Waves. Traffic. Your dog.', pay: 'Pays nothing', bg: '#23232D', fg: '#E9FFF4', foil: 0 },
@@ -237,9 +243,15 @@ export default function Lab() {
 
         <AccountLab />
 
+        <ReportLab />
+
+        <AdminLab />
+
+        <WatchLab />
+
         <section className="lab-tiers">
           <Glitch text="How rare are you?" />
-          <div className="lab-fan">
+          <div className="lab-fan" tabIndex={0} role="group" aria-label="The five levels">
             {TIERS.map((t, i) => (
               <div key={t.name} style={{ transform: `rotate(${(i - 2) * 3.2}deg) translateY(${[4, 1, 0, 1, 4][i] * 15}px)` }}>
                 <TierCard tier={t} />

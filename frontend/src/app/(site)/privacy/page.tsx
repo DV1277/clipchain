@@ -3,7 +3,8 @@
 // until all of them are done:
 //  1. TAKE IT DOWN Act: a report route that works without an account, removal
 //     within 48 hours of a valid request, reasonable effort to remove copies,
-//     a tracking number. (/report does not exist yet.)
+//     a tracking number. (/report is built. A
+//     lawyer has not read it or the steps behind it.)
 //  2. Child abuse material: report known cases to NCMEC, turn on scanning for
 //     the public storage address and confirm it covers this setup, write down
 //     the steps.
@@ -104,7 +105,9 @@ export default function PrivacyPage() {
                   ['Score, what the judges said, file hash, frame fingerprints and a short code for the video you picked from', 'No set limit. These are how copies, and second clips cut from one video, are spotted.'],
                   ['Wallet address, if you connect one', 'No set limit.'],
                   ['A scrambled form of your network address, for daily limits', 'About 2 days, then removed from the clip.'],
+                  ['If you delete your account: scrambled forms of its sign-in details on your clips from the last day or two, so deleting and starting again does not reset the daily limits', 'About 2 days.'],
                   ['Feedback you give on a score', 'No set limit.'],
+                  ['A report you send about a clip: what you wrote, the link you gave and, if you add it, how to reach you. Only the person who reviews reports sees these.', 'No set limit.'],
                 ]}
               />
               <p>Expired data is cleared every few hours, so deletion can run a little late. Our hosting companies may keep their own logs and backups.</p>
@@ -175,10 +178,10 @@ export default function PrivacyPage() {
           title: 'Delete it',
           body: (
             <>
-              <p>If your account page offers a delete button, it removes the video, title and result. If there is no button for you yet, {out(`${REPO_URL}/issues`, 'open an issue on GitHub')} with the clip ID and ask. Issues are public, so put no personal details in them.</p>
+              <p>If your account page offers a delete button, it removes the video, title and result. If there is no button for you, or the clip is someone else&apos;s, <Link href="/report">report it</Link>. You don&apos;t need an account.</p>
               <p>We can delete the video and our record. We cannot delete Solana transactions or what the AI companies hold.</p>
               <p>
-                See also the <Link href="/terms">terms</Link>.
+                For a general question, {out(`${REPO_URL}/issues`, 'open an issue on GitHub')}. Issues are public, so put no personal details in them. See also the <Link href="/terms">terms</Link>.
               </p>
             </>
           ),

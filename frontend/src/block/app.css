@@ -41,6 +41,23 @@ body:has(.app) {
 .app__links a[aria-current] {
   color: var(--color-tox);
 }
+/* Four places do not fit a narrow window at full spacing. The beat's switch,
+   the one thing nobody needs, makes way. */
+.app__links a {
+  white-space: nowrap;
+}
+@media (min-width: 761px) and (max-width: 1040px) {
+  .app__bar {
+    gap: 16px;
+    padding: 0 20px;
+  }
+  .app__links {
+    gap: 16px;
+  }
+  .app__bar .r-sound {
+    display: none;
+  }
+}
 .app__main {
   flex: 1;
   display: flex;

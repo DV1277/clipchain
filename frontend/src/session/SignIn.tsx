@@ -4,7 +4,7 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AppleLogo, EnvelopeSimple, Fingerprint, GoogleLogo, WarningCircle } from '@phosphor-icons/react'
-import type { SiwsVerifyResponse } from '@shared/account.ts'
+import type { SiwsPurpose, SiwsVerifyResponse } from '@shared/account.ts'
 import { Button } from '@/ui/Button'
 import { TextField } from '@/ui/TextField'
 import * as api from './api'
@@ -12,7 +12,7 @@ import { canKeepPasskey, isIOS, passkeyName, passkeyQuestion, phantomBrowse } fr
 import type { SignInReason } from './entry'
 import { Handoff } from './Handoff'
 import { JoinPrompt, type Join } from './JoinPrompt'
-import { useAuthMethods } from './me'
+import { useAuthMethods, useMe } from './me'
 import { lastUsed, markPasskeyOffered, passkeyOffered, rememberUsed, setPendingSocial, type LastUsed } from './memory'
 import { prepareNonce, signInWithWallet, wasCancelled } from './walletActions'
 import { OtherWallet, WalletButton, WalletList } from './WalletList'
@@ -54,6 +54,9 @@ function Note({ note }: { note: { text: string; bad: boolean } | null }) {
 export function SignIn({ reason, clipId, onTitle, onDone, offerOnly = false }: Props) {
   const client = useQueryClient()
   const methods = useAuthMethods()
+  const me = useMe()
+  // Signed in already, the wallet is being added to that account.
+  const purpose: SiwsPurpose = me.data && !me.data.user.isTemporary ? 'add-wallet' : 'sign-in'
   const wallets = useWallets()
   const [view, setView] = useState<View>(offerOnly ? 'passkey' : 'choose')
   const [busy, setBusy] = useState<string | null>(null)
@@ -84,11 +87,14 @@ export function SignIn({ reason, clipId, onTitle, onDone, offerOnly = false }: P
   const [untouched, setUntouched] = useState(true)
   useEffect(() => {
     if (!wallets?.length) return
-    void prepareNonce('sign-in').catch(() => {})
     if (untouched) root.current?.querySelector<HTMLElement>('.wbtn')?.focus({ preventScroll: true })
     // Once, when they arrive.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wallets])
+
+  useEffect(() => {
+    if (wallets?.length && !me.isPending) void prepareNonce(purpose).catch(() => {})
+  }, [wallets, me.isPending, purpose])
 
   const fail = useCallback(async (err: unknown) => {
     const cancelled = await wasCancelled(err).catch(() => false)
@@ -132,7 +138,7 @@ export function SignIn({ reason, clipId, onTitle, onDone, offerOnly = false }: P
 
   const pickWallet = (wallet: FoundWallet) =>
     run(wallet.name, async () => {
-      const { result } = await signInWithWallet(wallet.handle)
+      const { result } = await signInWithWallet(wallet.handle, purpose)
       await settle(result, { kind: 'wallet', name: wallet.name })
     })
 

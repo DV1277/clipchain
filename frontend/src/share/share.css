@@ -1,0 +1,126 @@
+/* The share sheet. Calm: type, colour and cut corners only. */
+
+.sh-choice {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 76px;
+  padding: 16px 18px;
+  background: #161622;
+  box-shadow: inset 0 0 0 2px #3a3a4a;
+  clip-path: var(--cut);
+}
+.sh-choice svg {
+  flex: none;
+  color: var(--color-tox);
+}
+.sh-choice > span {
+  display: grid;
+  gap: 4px;
+}
+.sh-choice b {
+  font-size: 18px;
+}
+.sh-choice span span {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--color-ash);
+}
+.sh-choice:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.sh-choice:focus-visible {
+  outline: 2px solid var(--color-tox);
+  outline-offset: -4px;
+}
+.sh-choice:disabled {
+  cursor: not-allowed;
+}
+.sh-choice:disabled svg {
+  color: #8d9698;
+}
+@media (hover: hover) {
+  .sh-choice:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 2px var(--color-tox);
+  }
+}
+
+.sh-state {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sh-state p {
+  margin: 0;
+}
+.sh-state svg {
+  flex: none;
+  margin-top: 1px;
+}
+.sh-state[data-tone='live'] svg {
+  color: var(--color-tox);
+}
+.sh-state[data-tone='no'] svg {
+  color: var(--color-hot);
+}
+.sh-state__why {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.sh-down .r-btn__face {
+  background: #1a1a24;
+  color: var(--color-hot);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sh-down .r-hold .r-btn__face::before {
+  background: rgb(255 61 129 / 0.34);
+}
+/* A long press on a phone must not select the words or open a menu. */
+.sh-down .r-btn {
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.sh-link input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  font-size: 16px;
+  color: var(--color-ice);
+  background: #0a0a10;
+  box-shadow: inset 0 0 0 2px #3a3a4a;
+  clip-path: var(--cut);
+  text-overflow: ellipsis;
+}
+.sh-ticks {
+  display: grid;
+  gap: 14px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.sh-check {
+  margin: 0;
+  font-weight: 700;
+}
+
+.sh-entry {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.sh-entry .sh-state {
+  max-width: 32em;
+}

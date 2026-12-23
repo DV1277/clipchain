@@ -138,6 +138,7 @@
 .cb {
   position: relative;
   min-width: 0;
+  container-type: inline-size;
 }
 .cb__skeleton {
   aspect-ratio: 1;
@@ -180,6 +181,7 @@
 }
 .cb[data-tone='rare'] .cb__score {
   background: var(--color-uv);
+  color: #fff; /* ice on this purple is 4.3:1, too little for small type */
 }
 .cb[data-tone='extreme'] .cb__score {
   background: var(--color-tox);
@@ -210,13 +212,32 @@
 .cb__status[data-tone='paid'] {
   color: var(--color-ice);
 }
+.cb__share {
+  font-size: 14px;
+  color: var(--color-ice);
+}
+.cb__share[data-tone='live'] {
+  color: var(--color-tox);
+}
+.cb__share[data-tone='no'] {
+  color: var(--color-hot);
+}
+.cb__why {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--color-ash);
+}
 .cb__more {
   all: unset;
   cursor: pointer;
   position: absolute;
   right: -10px;
-  /* Level with the title, under the square face. */
-  bottom: 24px;
+  /* Level with the title, under the square face, whatever follows the title. */
+  top: calc(100cqw + 10px);
   width: 44px;
   height: 44px;
   display: grid;

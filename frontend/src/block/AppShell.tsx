@@ -11,6 +11,7 @@ import { useAuthMethods, useMe } from '@/session/me'
 import { markPasskeyOffered, passkeyOffered, pendingSocial, setPendingSocial } from '@/session/memory'
 import { canKeepPasskey } from '@/session/device'
 import { DESTINATIONS, useShell } from './nav'
+import { useWatchConfig } from '@/watch/config'
 
 // Each sheet and its drawer code arrive the first time it is asked for, and the
 // wallet code with the sign-in and claim sheets, never before.
@@ -47,6 +48,9 @@ function Shell({ children }: { children: ReactNode }) {
   const claiming = useSheets((s) => s.claim !== null)
   const me = useMe()
   useReturnFromSocial(me.data)
+  const watch = useWatchConfig()
+  // Offline, the server cannot say: the tab stays for someone already on Watch.
+  const places = DESTINATIONS.filter((d) => !d.watch || watch.watchOpen || (!watch.known && path === d.href))
 
   const signedIn = Boolean(me.data && !me.data.user.isTemporary)
   const feeding = path === '/score'
@@ -65,7 +69,7 @@ function Shell({ children }: { children: ReactNode }) {
         </Link>
         {!linked && (
           <nav className="app__links flex gap-6" aria-label="Main">
-            {DESTINATIONS.filter((d) => !d.account || signedIn).map((d) => (
+            {places.filter((d) => !d.account || signedIn).map((d) => (
               <Link key={d.href} href={d.href} aria-current={current(d.href)}>
                 {d.link}
               </Link>
@@ -87,7 +91,7 @@ function Shell({ children }: { children: ReactNode }) {
       <main className="app__main">{children}</main>
       {tabs && (
         <nav className="app__tabs" aria-label="Main">
-          {DESTINATIONS.map((d) => (
+          {places.map((d) => (
             <Link key={d.href} href={d.href} aria-current={current(d.href)}>
               <d.icon size={22} weight="bold" aria-hidden />
               {d.tab}

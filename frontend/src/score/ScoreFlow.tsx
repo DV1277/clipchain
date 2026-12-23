@@ -74,7 +74,8 @@ function Stopped({ job, error }: { job: Job; error: string | null }) {
   useEffect(() => {
     if (locked) lockIn()
   }, [locked])
-  const [kept, setKept] = useState<KeptClip | null>(null)
+  // undefined while looking; null once it is known this device has no copy.
+  const [kept, setKept] = useState<KeptClip | null | undefined>(undefined)
   useEffect(() => {
     void keptClip(job.clipId).then(setKept)
   }, [job.clipId])
@@ -92,6 +93,18 @@ function Stopped({ job, error }: { job: Job; error: string | null }) {
         <button type="button" className="plainbtn" onClick={discard}>
           Feed it another
         </button>
+      </div>
+    )
+  }
+
+  // Some browsers (private windows) keep no copy of the video, so there is
+  // nothing to resume from. Say so, instead of offering Resume and failing.
+  if (kept === null) {
+    return (
+      <div className="plain">
+        <h1 className="r-big">Half eaten</h1>
+        <p>This browser didn’t keep a copy of {job.name}, so the upload can’t pick up where it stopped.</p>
+        <Button onClick={discard}>Pick it again</Button>
       </div>
     )
   }

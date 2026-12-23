@@ -10,6 +10,7 @@ export function SiteFooter({ note }: { note?: ReactNode }) {
         <Link href="/accuracy">How often it is right</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
+        <Link href="/report">Report a clip</Link>
         <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
           Source code<span className="r-vh"> (opens in a new tab)</span>
         </a>

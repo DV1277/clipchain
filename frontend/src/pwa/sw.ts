@@ -23,7 +23,7 @@ const RESULTS = 'cc-clips'
 const PRIVATE = [PAGES, LISTS, RESULTS]
 
 const RESULT = /^\/api\/clips\/[0-9a-f-]{36}$/
-const APP_PAGE = /^\/(score|chain|you|clip\/[^/]+)$/
+const APP_PAGE = /^\/(watch|score|chain|you|clip\/[^/]+)$/
 const UNFINISHED = ['processing', 'awaiting_upload']
 
 const forget = () => Promise.all(PRIVATE.map((name) => caches.delete(name)))

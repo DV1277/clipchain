@@ -28,8 +28,10 @@ async function sign(purpose: SiwsPurpose, wallet: Wallet) {
   }
 }
 
-export const signInWithWallet = async (wallet: Wallet) => {
-  const signed = await sign('sign-in', wallet)
+// Someone already signed in (not temporarily) is adding the wallet, and the
+// server takes only an 'add-wallet' nonce for that.
+export const signInWithWallet = async (wallet: Wallet, purpose: SiwsPurpose = 'sign-in') => {
+  const signed = await sign(purpose, wallet)
   return { address: signed.address, result: await api.siwsSignIn(signed) }
 }
 

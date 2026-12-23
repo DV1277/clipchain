@@ -373,3 +373,64 @@
 .alab .owed {
   position: static;
 }
+
+/* The admin screen at its desktop width, shrunk to fit the page. */
+.adlab {
+  width: 1280px;
+  zoom: 0.72;
+  outline: 2px solid #23232d;
+}
+.adlab .adm {
+  height: 800px;
+}
+@media (max-width: 1000px) {
+  .adlab {
+    zoom: 0.45;
+  }
+}
+/* Watch cards at a phone's size, or a desktop's shrunk to fit. */
+.wlab {
+  display: grid;
+  gap: 24px;
+  justify-items: start;
+  padding: 60px clamp(16px, 3vw, 44px);
+  background: var(--color-void);
+}
+.wlab__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  max-width: 100%;
+}
+.wlab figure {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.wlab figcaption {
+  font-size: 15px;
+  color: var(--color-tox);
+}
+.wlab__frame {
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  outline: 2px solid #23232d;
+  height: 700px;
+}
+.wlab__phone .wlab__frame {
+  width: min(390px, calc(100vw - 32px));
+}
+.wlab__desk .wlab__frame {
+  width: 1200px;
+  height: 780px;
+  zoom: 0.55;
+}
+@media (max-width: 700px) {
+  .wlab__desk .wlab__frame {
+    zoom: 0.28;
+  }
+}
+.wlab .lab-grid {
+  justify-self: stretch;
+}

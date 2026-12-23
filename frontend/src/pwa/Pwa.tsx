@@ -31,7 +31,7 @@ export function Pwa() {
 
   // The pages people come back to are saved for when there is no signal.
   useEffect(() => {
-    if (path === '/score' || path === '/chain' || path.startsWith('/clip/')) void keepPages(['/score', '/chain', path])
+    if (path === '/score' || path === '/chain' || path === '/watch' || path.startsWith('/clip/')) void keepPages(['/score', '/chain', '/watch', path])
   }, [path])
 
   // A clip waiting for signal goes from wherever the app is open. /score does

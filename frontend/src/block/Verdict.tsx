@@ -4,6 +4,7 @@
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, WarningCircle } from '@phosphor-icons/react'
 import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
 import type { ApiConfig } from '@shared/api.ts'
 import type { FlowClip } from '@shared/flow.ts'
 import { TellMe } from '@/pwa/TellMe'
@@ -16,6 +17,9 @@ import { titleOf, verdictOf, type Action } from './copy'
 import { CopyLink } from './CopyLink'
 import { Feedback } from './Feedback'
 import { Why } from './Why'
+
+// Only the owner needs it, so no one else's page waits for it.
+const ShareEntry = dynamic(() => import('@/share/ShareEntry').then((m) => m.ShareEntry), { ssr: false })
 
 export interface VerdictActions {
   /** Clear this clip and go back to the picker. */
@@ -186,7 +190,12 @@ export function Verdict({ clip, config, face, reveal = false, error, note, previ
         <Why clip={clip} />
         {owner && v.score !== null && <Feedback clipId={clip.id} score={v.score} preview={preview} />}
         <div className="v__links">
-          {clip.status !== 'awaiting_upload' && <CopyLink clipId={clip.id} />}
+          {/* The owner's sheet holds the link too, and the way into Watch. */}
+          {owner && clip.status === 'scored' && !preview ? (
+            <ShareEntry clip={{ id: clip.id, title: title ?? 'Untitled clip', canWatch: !clip.demo }} />
+          ) : (
+            clip.status !== 'awaiting_upload' && <CopyLink clipId={clip.id} />
+          )}
           {main && !['Feed it another', 'Feed the machine', 'Try another file'].includes(main.label) && (
             <button type="button" className="plainbtn" onClick={onAnother}>
               {owner ? 'Feed it another' : 'Feed the machine'}

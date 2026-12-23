@@ -17,6 +17,7 @@ import { Button } from '@/ui/Button'
 import { Glitch } from '@/ui/Glitch'
 import { ChainBlock } from '../(app)/chain/ChainBlock'
 import { ChainEmpty, Owed } from '../(app)/chain/ChainView'
+import { SHARES } from './WatchLab'
 
 const SignInSheet = dynamic(() => import('@/session/SignInSheet'), { ssr: false })
 
@@ -101,7 +102,7 @@ export default function AccountLab() {
         <Glitch text="Your chain" />
         <ul className="chain__grid">
           {BLOCKS.map((name) => (
-            <ChainBlock key={name} clip={chainClip(name)} still={null} onRename={nothing} onDelete={nothing} />
+            <ChainBlock key={name} clip={chainClip(name)} still={null} share={SHARES[name]} onShare={nothing} onRename={nothing} onDelete={nothing} />
           ))}
         </ul>
         <Owed count={2} sol={0.128} onClaim={nothing} />

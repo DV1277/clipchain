@@ -3,10 +3,12 @@
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import type { ChainClip } from '@shared/account.ts'
+import type { ShareStatus } from '@shared/watch.ts'
 import { levelOf } from '@/block/copy'
 import { HashFace, StillFace } from '@/block/Face'
 import { formatDate, formatSol } from '@/lib/text'
 import { API_BASE } from '@/score/api'
+import { shareWords } from '@/share/words'
 
 const BlockMenu = dynamic(() => import('./BlockMenu'), { ssr: false })
 
@@ -42,8 +44,21 @@ export function statusOf(clip: ChainClip): { words: string; tone?: 'owed' | 'pai
   }
 }
 
-export function ChainBlock({ clip, still, onRename, onDelete }: { clip: ChainClip; still: string | null; onRename: () => void; onDelete: () => void }) {
+/** What the share sheet needs to know about a block. */
+export const shareSubject = (clip: ChainClip) => ({ id: clip.id, title: blockTitle(clip), canWatch: clip.status === 'scored' && !clip.demo })
+
+interface Props {
+  clip: ChainClip
+  still: string | null
+  share?: ShareStatus
+  onShare: () => void
+  onRename: () => void
+  onDelete: () => void
+}
+
+export function ChainBlock({ clip, still, share, onShare, onRename, onDelete }: Props) {
   const title = blockTitle(clip)
+  const shared = share && shareWords(share)
   const status = statusOf(clip)
   const level = clip.score === null ? null : levelOf(clip.score)
   return (
@@ -62,9 +77,16 @@ export function ChainBlock({ clip, still, onRename, onDelete }: { clip: ChainCli
         <span className="cb__status r-data" data-tone={status.tone}>
           {status.words}
         </span>
+        {shared && (
+          <span className="cb__share r-data" data-tone={shared.tone}>
+            <span className="r-vh">Watch: </span>
+            {shared.short}
+          </span>
+        )}
+        {share?.state === 'refused' && share.reason && <span className="cb__why">{share.reason}</span>}
         <span className="r-vh">, {formatDate(clip.createdAt)}</span>
       </Link>
-      <BlockMenu title={title} onRename={onRename} onDelete={onDelete} />
+      <BlockMenu title={title} onShare={onShare} onRename={onRename} onDelete={onDelete} />
     </li>
   )
 }

@@ -10,6 +10,7 @@ import { Button } from '@/ui/Button'
 import { formatSol } from '@/lib/text'
 import { ApiError, getClip } from '@/score/api'
 import { claimHandoff, getHandoff } from '@/session/api'
+import type { ClaimResponse } from '@shared/account.ts'
 import { ChainSnap } from '@/session/ChainSnap'
 import { isPhone, phantomBrowse, solflareBrowse } from '@/session/device'
 import { wasCancelled } from '@/session/walletActions'
@@ -25,6 +26,8 @@ export function ClaimLink({ code }: { code: string }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null)
   const [sent, setSent] = useState(false)
+  // What the claim request itself answered, in case the clip's own polling lags.
+  const [answered, setAnswered] = useState<ClaimResponse['claim'] | null>(null)
 
   const link = useQuery({ queryKey: ['claim-link', code], queryFn: () => getHandoff(code), retry: false, staleTime: Infinity, gcTime: 0 })
   const clipId = link.data?.clip.id
@@ -36,7 +39,8 @@ export function ClaimLink({ code }: { code: string }) {
     refetchInterval: (q) => (sent && q.state.data?.claim?.status !== 'confirmed' ? 1500 : false),
   })
 
-  const claim = sent ? clip.data?.claim : null
+  const polled = clip.data?.claim ?? null
+  const claim = sent ? (polled?.status === 'confirmed' || polled?.status === 'failed' ? polled : answered ?? polled) : null
   const done = claim?.status === 'confirmed'
   const failed = claim?.status === 'failed'
 
@@ -57,7 +61,8 @@ export function ClaimLink({ code }: { code: string }) {
       const standard = await import('@/session/wallet/standard')
       const signed = await standard.signText(wallet.handle, link.data!.message)
       setBusy('sending')
-      await claimHandoff(code, signed)
+      const { claim: first } = await claimHandoff(code, signed)
+      setAnswered(first)
       setSent(true)
     } catch (err) {
       if (await wasCancelled(err)) setNote({ text: CANCELLED, bad: false })

@@ -3,7 +3,8 @@
 // until all of them are done:
 //  1. TAKE IT DOWN Act: a report route that works without an account, removal
 //     within 48 hours of a valid request, reasonable effort to remove copies,
-//     a tracking number. (/report does not exist yet.)
+//     a tracking number. (/report is built. A
+//     lawyer has not read it or the steps behind it.)
 //  2. Child abuse material: report known cases to NCMEC, turn on scanning for
 //     the public storage address and confirm it covers this setup, write down
 //     the steps.
@@ -93,9 +94,14 @@ export default function TermsPage() {
           id: 'removal',
           title: 'Getting removed',
           body: (
-            <p>
-              If something here shows you, or is yours, and you want it gone, ask. Today that means <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer">opening an issue on GitHub<span className="r-vh"> (opens in a new tab)</span></a>. Issues are public, so say only that you need a private contact, and put nothing personal in them.
-            </p>
+            <>
+              <p>
+                If a clip shows you, is yours or should not be here, <Link href="/report">report it</Link>. You don&apos;t need an account. A person reviews intimate-image and child-safety reports within 48 hours, and the clip is hidden from Watch as soon as the report arrives, if your link matches one there. Other reports are reviewed within 7 days.
+              </p>
+              <p>
+                For a general question, <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer">open an issue on GitHub<span className="r-vh"> (opens in a new tab)</span></a>. Issues are public, so put nothing personal in them.
+              </p>
+            </>
           ),
         },
         {

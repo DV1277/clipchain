@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { ScoreFlow } from '@/score/ScoreFlow'
+import { ScoreShell } from '@/score/ScoreShell'
 import '@/score/score.css'
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function ScorePage() {
   return (
-    <Suspense>
+    <Suspense fallback={<ScoreShell />}>
       <ScoreFlow />
     </Suspense>
   )
