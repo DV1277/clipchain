@@ -116,7 +116,7 @@ export function Verdict({ clip, config, face, reveal = false, error, note, previ
               <>
                 {(v.tone === 'bad' || v.tone === 'held') && <WarningCircle className="v__icon" weight="bold" aria-hidden />}
                 <span className="r-vh">{v.big}</span>
-                <span aria-hidden>
+                <span aria-hidden className="v__linewrap">
                   <Glitch as="span" text={v.big} className="v__line" />
                 </span>
               </>
@@ -142,7 +142,7 @@ export function Verdict({ clip, config, face, reveal = false, error, note, previ
             {v.action === 'resume' && !onResume && <p className="v__sub">Resume it on the device you started on.</p>}
             {/* The kind is new in the contract and not yet in shared/api.ts. */}
             {(clip.duplicate?.kind as string | undefined) === 'source' && (
-              <p className="v__sub">This one was cut from a video that had already been fed in.</p>
+              <p className="v__sub">This video, or a part of it, was already fed in.</p>
             )}
             {v.score !== null && v.action !== 'claim' && title && <p className="v__sub">{title}</p>}
             {clip.demo && v.action === 'claim' && <p className="v__sub">This was a demo clip, so it pays nothing.</p>}

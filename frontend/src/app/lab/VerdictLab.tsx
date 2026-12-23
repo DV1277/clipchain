@@ -27,7 +27,7 @@ const ROWS: { name: SampleName; label: string }[] = [
   { name: 'review-single', label: 'needs_review, one judge missing' },
   { name: 'rejected', label: 'rejected' },
   { name: 'duplicate', label: 'duplicate' },
-  { name: 'duplicate-source', label: 'duplicate, cut from a video already fed in' },
+  { name: 'duplicate-source', label: 'duplicate, the same video already fed in' },
   { name: 'unscorable', label: 'unscorable' },
   { name: 'error', label: 'error' },
   { name: 'awaiting-upload', label: 'awaiting_upload' },

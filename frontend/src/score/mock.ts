@@ -3,7 +3,7 @@
 // NEXT_PUBLIC_API_MOCK=1 and never part of a production build.
 //
 //   ?mock=scored-rare     how the next clip ends (also any other sample name)
-//   ?mock=duplicate-source a second pick cut from a video already fed in
+//   ?mock=duplicate-source the same video, or a part of it, fed in again
 //   ?mock=awaiting-upload an unfinished upload, ready to resume
 //   ?mock=processing      stays in the middle of chewing
 //   &speed=slow           a slow connection and slow stages

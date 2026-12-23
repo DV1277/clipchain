@@ -46,7 +46,7 @@ test('the same file again, and a second pick from the same video, are SEEN IT BE
   await tickAndFeed(page)
   await waitForVerdict(page)
   await expect(big(page)).toContainText('Seen it before')
-  await expect(verdict(page)).toContainText('cut from a video that had already been fed in')
+  await expect(verdict(page)).toContainText('This video, or a part of it, was already fed in.')
 })
 
 test('a file that only claims to be a video is COULDN’T READ IT', async ({ page }) => {

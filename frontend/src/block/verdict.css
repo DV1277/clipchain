@@ -202,10 +202,19 @@
   margin-top: 14px;
   transform-origin: left center;
 }
-/* --n is the length of the longest word, set on the heading. */
+/* The words are sized to the column they sit in, not to the whole screen: the
+   grid stops growing at its max-width while the screen keeps going, so a size
+   taken from the screen ran under the clip on wide monitors and tablets. */
+.v__levelwrap,
+.v__linewrap {
+  display: block;
+  container-type: inline-size;
+}
+/* --n is the length of the longest word, set on the heading. 1.28em is how wide
+   one letter of the display face is; 96% leaves room for the glitch offset. */
 .v__level {
   display: block;
-  font-size: min(11.5cqw, 86cqw / (var(--n, 8) * 1.28), 80px);
+  font-size: min(13cqw, 96cqw / (var(--n, 8) * 1.28), 84px);
 }
 .v__icon {
   display: block;
@@ -216,7 +225,7 @@
 }
 .v__line {
   display: block;
-  font-size: min(11.5cqw, 86cqw / (var(--n, 8) * 1.15), 76px);
+  font-size: min(13cqw, 96cqw / (var(--n, 8) * 1.15), 76px);
 }
 /* Long button labels may take two lines on a narrow phone. */
 .v .r-btn__face {
@@ -312,13 +321,6 @@
   }
   .v__plain {
     font-size: 23px;
-  }
-  /* Two columns: the words get the left half only. */
-  .v__level {
-    font-size: min(6.4cqw, 45cqw / (var(--n, 8) * 1.28), 84px);
-  }
-  .v__line {
-    font-size: min(45cqw / (var(--n, 8) * 1.15), 76px);
   }
 }
 
