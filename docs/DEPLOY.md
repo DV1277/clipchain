@@ -4,7 +4,7 @@ This sets up the same stack the project is designed for: Cloudflare R2 for clips
 
 Use devnet only. The API refuses to start with `SOLANA_CLUSTER` set to mainnet, and refuses to pay if the RPC server is on mainnet.
 
-**Cost:** Render's smallest paid service is $7 a month. R2, Neon and Vercel have free plans that are enough to start. The two AI providers charge per clip. See [ECONOMICS.md](ECONOMICS.md).
+**Cost:** Render's free plan is enough to test; its smallest paid service, which never sleeps, is $7 a month. R2, Neon and Vercel have free plans that are enough to start. The two AI providers charge per clip. See [ECONOMICS.md](ECONOMICS.md).
 
 You will collect these values as you go. Keep them in a password manager, not in the repo.
 
@@ -124,7 +124,7 @@ Good to know:
 - Render only asks for the secrets once. Later changes are made in the service's **Environment** page.
 - Never set `ANALYZER=fake` on a server. It makes up scores, and the API refuses to start with it when `NODE_ENV=production`.
 - Hourly request limits and daily limits are both counted in the database, so two servers count together.
-- `render.yaml` uses `0.5c-512mb`, the smallest paid plan. The free plan sleeps after 15 minutes without traffic and takes about a minute to wake.
+- `render.yaml` uses the free plan, for testing. It sleeps after 15 minutes without traffic, takes about a minute to wake, and has a tenth of a CPU, so clips the server has to convert take several times longer. Before real users, change `plan` to `0.5c-512mb` ($7 a month), the smallest paid plan; Render applies the change when it syncs the Blueprint.
 - The browser makes the small video copy, so the server's work per clip is light. In a container with that plan's limits (half a CPU, 512 MB) and a real Postgres, phone-style clips were scored 14 to 15 seconds after the upload, using at most 111 MB. Most of that is the two AI models.
 - Browsers that cannot convert video upload the original, and the server converts it: about a minute for a 20-second 1080p clip, about 3 minutes for 60 seconds of 1080p or 15 seconds of 4K. If many clips arrive that way, change `plan` to `1c-2g` ($25 a month, billed by the second), which roughly halves those times.
 - The embedded PGlite database does not fit in 512 MB, which is why production needs `DATABASE_URL`.
