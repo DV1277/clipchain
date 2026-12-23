@@ -12,7 +12,7 @@ const PAGE = 20;
 const MAX_PAGE = 50;
 
 // The same rule as isClaimable, less clips already paid or being paid.
-const TO_CLAIM = `status = 'scored' AND NOT demo AND sha256 IS NOT NULL AND payout_lamports > 0
+const TO_CLAIM = `status = 'scored' AND NOT demo AND watch_blocked_at IS NULL AND sha256 IS NOT NULL AND payout_lamports > 0
   AND NOT EXISTS (SELECT 1 FROM claims c WHERE (c.clip_id = clips.id AND c.status <> 'failed')
     OR (c.clip_id <> clips.id AND c.clip_hash = clips.sha256))`;
 const MINE = `user_id = $1 AND deleted_at IS NULL AND status <> 'awaiting_upload'`;

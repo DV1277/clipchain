@@ -32,14 +32,21 @@ function notAVideo(reason) {
   return Object.assign(new Error(`This file could not be read as a video: ${reason}`), { code: 'not_a_video' });
 }
 
-async function probe(filePath) {
+// Generous: a busy half-CPU server takes many times longer than a laptop.
+const PROBE_TIMEOUT_MS = 60_000;
+
+// Throws `not_a_video` only when the file really cannot be read. Running out of
+// time, or being killed by the host, throws as it came (`interrupted`), so the
+// caller can try again instead of blaming the video.
+async function probe(filePath, timeoutMs = PROBE_TIMEOUT_MS) {
   let info;
   try {
     info = JSON.parse(await ffprobe(
       ['-print_format', 'json', '-show_format', '-show_streams', ...inputArgs(filePath)],
-      { timeoutMs: 20_000 },
+      { timeoutMs },
     ));
   } catch (err) {
+    if (err.interrupted) throw err;
     throw notAVideo(err.message);
   }
   // Cover art is stored as a one-picture video stream, so it must be skipped.
@@ -48,7 +55,7 @@ async function probe(filePath) {
 
   let durationSeconds = Number(stream.duration) || Number(info.format?.duration) || 0;
   // Clips recorded in a browser are often webm files with no stored length.
-  if (!durationSeconds) durationSeconds = await lastPacketTime(filePath, stream.index);
+  if (!durationSeconds) durationSeconds = await lastPacketTime(filePath, stream.index, timeoutMs);
   if (!(durationSeconds > 0)) throw notAVideo('it has no length');
 
   // Phones store portrait video as landscape plus a rotation flag. Report the
@@ -68,14 +75,15 @@ async function probe(filePath) {
   };
 }
 
-async function lastPacketTime(filePath, streamIndex) {
+async function lastPacketTime(filePath, streamIndex, timeoutMs) {
   try {
     const out = await ffprobe(
       ['-select_streams', String(streamIndex), '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', ...inputArgs(filePath)],
-      { timeoutMs: 30_000 },
+      { timeoutMs },
     );
     return out.split('\n').reduce((max, line) => Math.max(max, parseFloat(line) || 0), 0);
-  } catch {
+  } catch (err) {
+    if (err.interrupted) throw err;
     return 0;
   }
 }

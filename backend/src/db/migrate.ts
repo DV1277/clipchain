@@ -10,10 +10,16 @@ const MIGRATIONS_DIR = path.join(import.meta.dirname, 'migrations');
 async function migrate(db) {
   return db.transaction(async (tx) => {
     await lock(tx, 'migrations');
-    await tx.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-      name text PRIMARY KEY,
-      applied_at timestamptz NOT NULL DEFAULT now()
-    )`);
+    // Created only when missing: CREATE TABLE IF NOT EXISTS asks for the right
+    // to create even when the table is there, which a separate worker's
+    // database login need not have (docs/DEPLOY.md).
+    const { rows: [{ found }] } = await tx.query(`SELECT to_regclass('schema_migrations') IS NOT NULL AS found`);
+    if (!found) {
+      await tx.exec(`CREATE TABLE schema_migrations (
+        name text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT now()
+      )`);
+    }
     const { rows } = await tx.query('SELECT name FROM schema_migrations');
     const done = new Set(rows.map((row) => row.name));
 

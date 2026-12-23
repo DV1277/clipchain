@@ -213,7 +213,7 @@ test('every admin view and decision is in the audit log, which cannot be changed
 
   const mine = (await h.audit()).filter((e) => e.actor === boss.userId).map((e) => [e.action, e.target]);
   assert.deepEqual(mine, [
-    ['view_queues', 'queues'], ['view_held', 'held'], ['view_sharing', 'sharing'], ['view_reports', 'reports'],
+    ['view_held', 'held'], ['view_sharing', 'sharing'], ['view_reports', 'reports'],
     ['view_video', id], ['share_approved', id], ['report_take_down', report.ticket], ['share_taken_down', id],
   ]);
   for (const sql of [`UPDATE audit_log SET actor = 'x'`, 'DELETE FROM audit_log', 'TRUNCATE audit_log']) {

@@ -27,7 +27,7 @@ export default function adminRoutes({ storage, clock, limiter, admin, shares }) 
   admins.use(limiter('admin', { perHour: 2000 }));
   router.use('/admin', admins);
 
-  admins.get('/queues', asyncRoute(async (req, res) => res.json(await admin.queues(req.userId))));
+  admins.get('/queues', asyncRoute(async (req, res) => res.json(await admin.queues())));
   admins.get('/held', asyncRoute(async (req, res) => res.json({ clips: await admin.held(req.userId) })));
   admins.post('/held/:clipId/preview', (req, res) => res.json({ message: rejectionMessage(body(req).reason) }));
   admins.post('/held/:clipId', asyncRoute(async (req, res) => {

@@ -73,9 +73,11 @@ function createRetention({ db, storage, clock, logger }) {
       }
     }
 
-    // IP hashes only serve the 24 hour limits, and challenges live for minutes.
+    // IP and submitter hashes only serve the 24 hour limits, and challenges live for minutes.
     const yesterday = new Date(now.getTime() - DAY_MS);
-    await db.query('UPDATE clips SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND created_at < $1',
+    await db.query(
+      `UPDATE clips SET ip_hash = NULL, submitter_keys = NULL
+       WHERE (ip_hash IS NOT NULL OR submitter_keys IS NOT NULL) AND created_at < $1`,
       [new Date(now.getTime() - 2 * DAY_MS)]);
     await db.query('DELETE FROM claim_challenges WHERE expires_at < $1', [yesterday]);
     await db.query('DELETE FROM request_limits WHERE resets_at < $1', [now]);

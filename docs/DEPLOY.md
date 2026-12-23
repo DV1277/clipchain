@@ -139,8 +139,29 @@ Sources: [Blueprints](https://render.com/docs/infrastructure-as-code), [Blueprin
 The API can leave scoring to a second process, so the process that opens uploaded videos never holds the payout key. It costs a second Render service (about $7 a month).
 
 1. In `render.yaml`, remove the `#` from the `clipchain-worker` block and set `SCORING_WORKER` to `separate` on the API.
-2. Give the worker the same `DATABASE_URL`, `S3_*`, `GEMINI_*` and `TWELVELABS_*` values as the API. It also needs `MAX_CLIP_SECONDS` and `MAX_CLIP_BYTES` if you changed them. Never give it `ORACLE_SECRET_KEY` or `TREASURY_SECRET_KEY`.
+2. Give the worker the same `DATABASE_URL`, `S3_*`, `GEMINI_*`, `TWELVELABS_*`, `VAPID_*`, `BOUNTY_*`, `MAX_CLIP_BYTES` and `MAX_CLIP_SECONDS` values as the API, and `S3_PUBLIC_BUCKET` and `PUBLIC_MEDIA_URL` if Watch is on. Render only asks for `sync: false` values when a Blueprint is first made, so for a service added later, type them into its **Environment** page. Never give it `ORACLE_SECRET_KEY` or `TREASURY_SECRET_KEY`.
 3. Deploy. The API's log says clips are scored by the separate worker, and the worker's log lists the clips it picked up.
+
+**Notifications.** One kind of process sends them: the one that runs the pipeline. That is the API by default, and only the worker with `SCORING_WORKER=separate`, including the "bounty sent" ones the API queues. So the worker needs `VAPID_*` to send, and the API needs the same pair to accept subscriptions.
+
+**Optional: a database login of its own.** The worker can use a login that cannot touch wallets or sign-ins, or write a claim. Run this as the database's owner, after the API has started once, and put that login in the worker's `DATABASE_URL`:
+
+<!-- worker-grants -->
+```sql
+CREATE ROLE clipchain_worker LOGIN PASSWORD 'choose-a-long-one';
+GRANT USAGE ON SCHEMA public TO clipchain_worker;
+GRANT SELECT ON schema_migrations, claims, push_settings TO clipchain_worker;
+GRANT SELECT, UPDATE ON clips, shares TO clipchain_worker;
+GRANT SELECT, INSERT, UPDATE ON jobs TO clipchain_worker;
+GRANT USAGE ON SEQUENCE jobs_id_seq TO clipchain_worker;
+GRANT SELECT, INSERT, UPDATE, DELETE ON notification_outbox TO clipchain_worker;
+GRANT SELECT, UPDATE, DELETE ON push_subscriptions TO clipchain_worker;
+GRANT SELECT, DELETE ON claim_challenges, request_limits TO clipchain_worker;
+-- Only to delete old temporary accounts. No email or handle can be read.
+GRANT SELECT (id, is_temporary, created_at), UPDATE (updated_at), DELETE ON users TO clipchain_worker;
+```
+
+The worker cannot create tables, so after an update with a new migration it keeps restarting until the API has applied it. A migration that adds a table the worker uses needs a new line here.
 
 ## 6. Vercel (website)
 
@@ -210,6 +231,21 @@ Sources: [Vercel domains](https://vercel.com/docs/domains/working-with-domains/a
 ```bash
 curl -4 -si -X POST https://YOUR-SITE/api/feedback -H 'Origin: https://YOUR-SITE' -H 'Content-Type: application/json' -d '{}' | grep -i '^ratelimit:'
 curl -4 -si -X POST https://YOUR-API.onrender.com/api/feedback -H 'Content-Type: application/json' -d '{}' | grep -i '^ratelimit:'
+```
+
+## After the first deploy: check whose address the API sees
+
+Do this before inviting people. Every limit per IP address depends on it.
+
+The API finds the caller by walking back through `X-Forwarded-For` past networks it trusts (`backend/src/lib/ip.ts`). Those include Cloudflare's published ranges, because Render has Cloudflare in front of it. Cloudflare's ranges are also where other people's Cloudflare Workers call from, so a caller who goes through their own Worker may be able to write any address into `X-Forwarded-For` and be believed. That has not been tried against Render, and the list should not be changed blind: without the ranges, everyone could look like the same few Cloudflare servers and share one set of limits.
+
+1. From your own computer, send the request below twice with two different made-up addresses. The `ratelimit` header should show one fewer left the second time (`r=19`, then `r=18`). Two equal numbers mean a caller can choose their address.
+2. See what Render appends: log `req.headers['x-forwarded-for']` and `req.headers['cf-connecting-ip']` for your own request, deploy, read them, and remove the line again. Addresses should not stay in logs.
+3. Repeat step 1 from a throwaway Cloudflare Worker that calls the same URL, then delete the Worker. If the numbers are equal there, the trust list is not enough.
+4. If so, `CF-Connecting-IP`, which Cloudflare itself sets, is the value to use instead, provided step 2 shows that it arrives and that a made-up one sent by you is overwritten.
+
+```bash
+curl -4 -si -X POST https://YOUR-API.onrender.com/api/feedback -H 'X-Forwarded-For: 203.0.113.7' -H 'Content-Type: application/json' -d '{}' | grep -i '^ratelimit:'
 ```
 
 ## Reviewing held clips

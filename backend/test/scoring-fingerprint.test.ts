@@ -120,9 +120,10 @@ test('conversions run one at a time, and one that is cut off does not block the 
 });
 
 test('a conversion the server could not finish is not blamed on the video', async () => {
-  const answer = async (err) => (await analyzeClip({ filePath: 'x' }, { prepare: async () => { throw err; } })).message;
-  assert.match(await answer(Object.assign(new Error('timed out'), { interrupted: true })), /shorter clip/);
-  assert.match(await answer(new Error('no video')), /could not be read/);
+  const answer = (err) => analyzeClip({ filePath: 'x' }, { prepare: async () => { throw err; } });
+  // No verdict at all: it throws, and the pipeline tries again.
+  await assert.rejects(answer(Object.assign(new Error('timed out'), { interrupted: true })), { interrupted: true });
+  assert.match((await answer(new Error('no video'))).message, /could not be read/);
 });
 
 test('a copy already made by the website only has its metadata removed', async () => {

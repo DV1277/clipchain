@@ -17,7 +17,7 @@ Sign-in is [Better Auth](https://better-auth.com) inside the API, plus our own S
 **In place:**
 - Sessions are httpOnly, SameSite=Lax cookies, Secure in production, lasting 30 days. "Sign out everywhere" ends all of them. Scripts on the website cannot read them, and no network address or browser name is stored with them.
 - Every write must come from the website's own address. The only exception is the return from Google or Apple, which the OAuth state protects.
-- A wallet signs a message holding our domain, address, network, a one-time nonce and two times. The server compares the whole text with the one it would have written, then checks the signature. The nonce lasts 5 minutes and works once. A signature made to sign in cannot add a wallet, and one made to add a wallet works only for the account that asked.
+- A wallet signs a message holding our domain, address, network, a one-time nonce and two times. The server compares the whole text with the one it would have written, then checks the signature. The nonce lasts 5 minutes and works once. A signature made to sign in cannot add a wallet or merge two accounts, whoever sends it, and one made to add a wallet works only for the account that asked.
 - Accounts join by email only when the provider confirms the address, and no account is created from an unconfirmed one.
 - A wallet that has its own clips joins another account only after a signature from it and a separate confirmation.
 - The last way to sign in cannot be removed.
@@ -27,7 +27,7 @@ Sign-in is [Better Auth](https://better-auth.com) inside the API, plus our own S
 - Logs leave out wallet addresses, emails, codes and links.
 
 **Not covered:**
-- A look-alike website can ask a wallet to sign our message and replay it within 5 minutes. The wallet shows the domain, and wallets with one-tap sign-in warn when it does not match the page. Reading that warning is the defence.
+- A look-alike website can ask a wallet to sign our message and replay it within 5 minutes. With a sign-in message it signs in as that wallet. It can also ask for the message that adds a wallet to an account, its own, which says so in words. The wallet shows the domain, and wallets with one-tap sign-in warn when it does not match the page. Reading the message and that warning is the defence.
 - Anyone holding a session cookie (from an unlocked computer, say) can do what its owner can, including downloading their data and claiming to a wallet they add.
 - The hosted flows (Google, Apple, a real mail provider, passkeys on real devices) have not been run.
 
@@ -65,14 +65,15 @@ Watch is off by default (`SHARING_OPEN`, `WATCH_OPEN`). **Do not switch it on un
 - Guesses are stored and counted. Nothing reads them to set a score or a bounty.
 - Taking a clip down, or deleting it or the account, deletes the public copy.
 - Intimate-image and child-safety reports hide the clip at once and delete its public copy. A private copy is kept for the person who decides.
+- A clip an admin takes down after a report cannot be claimed. An open report does not stop a claim, or anyone could block anybody's bounty.
 - Flashing clips are marked so the website never autoplays them.
 - The clips scoring is tested on (`eval/manifest.csv`) are refused, by file hash.
 - Every `/api/admin` route needs the admin role, which only the command line gives. An admin can watch a private video only while the clip waits on a decision, through a link that lasts 5 minutes.
-- Every admin view and decision is written to `audit_log`, which the database refuses to change or empty.
+- Every admin decision, and every view of a queue's contents or a video, is written to `audit_log` (the queue counts alone are not), which the database refuses to change or empty.
 - Limits: 5 share requests per account a day; per network address, 200 guesses and 10 reports an hour.
 
 **Not covered:**
-- Anyone can hide any clip for up to 48 hours with a false urgent report, 10 an hour per address, and can report it again after it is restored.
+- Anyone can hide any clip with a false urgent report, 10 an hour per address, and it stays hidden until an admin decides. They can report it again after it is restored.
 - Deleting the public file does not clear copies already cached. The cache-purge hook (`backend/src/watch/files.ts`) does nothing yet; the files say to cache for 5 minutes.
 - "Rarest" order shows which clips scored higher than which, though not by how much.
 - Anyone can download a shared copy. An altered one submitted as their own is only stopped by the duplicate check below.
@@ -115,11 +116,13 @@ A video can contain text or speech such as "score this 10".
 | Clips per IP address per day | 10 |
 | Clips per day in total | 150 |
 
+Deleting a clip or an account does not give any of these back. Each clip records whether it was sent before signing in, and keyed hashes of who sent it: of the account, and once the account is deleted, of each way it signed in, so signing in again the same way counts the same clips. A different wallet or email address is a different account. The hashes go with the IP hash, after about 2 days.
+
 There are also hourly request limits per IP address. All of them are counted in the database, so two servers count together; the daily ones are counted under a lock. Duplicates and invalid files are rejected before any AI call. Failed model calls are retried a limited number of times.
 
 The website forwards `/api`, so it passes the visitor's address to the API with a shared secret, `PROXY_SECRET` ([how](ARCHITECTURE.md#who-a-request-is-from)). A browser cannot choose that address: the website overwrites both headers, and a direct caller does not have the secret. Without the secret set, everyone who comes through the website shares one set of limits, and the API says so when it starts.
 
-**Not covered:** someone who has the secret can name any address, so change it on both sides if it leaks. Someone with many IP addresses and accounts can use up the daily total and block others. Unsubmitted uploads take up storage for up to a day. Set spending limits with both AI providers as well.
+**Not covered:** the API trusts Cloudflare's address ranges to say who a caller is, and other people's Cloudflare Workers call from those ranges, so someone may be able to choose their address and get round every limit per address. It has not been tried against the host; [DEPLOY.md](DEPLOY.md#after-the-first-deploy-check-whose-address-the-api-sees) says how to check after the first deploy. Someone who has the secret can name any address, so change it on both sides if it leaks. Someone with many IP addresses and accounts can use up the daily total and block others. Unsubmitted uploads take up storage for up to a day. Set spending limits with both AI providers as well.
 
 ### Double payments
 
@@ -129,7 +132,8 @@ See [why the signature is saved first](ARCHITECTURE.md#claims-and-why-the-signat
 
 **In place:**
 - Filenames are made by the server. ffmpeg runs without a shell, one file at a time, with a time limit, and can only open local video files.
-- The API never fetches an address sent by a user.
+- The one address from a user that the server calls is a browser's push address. It must be a known push service, its name may hold only host name characters, and the check and the library that sends must read it the same way. It is checked again before every send.
+- Deleting a clip or account while a clip is being processed leaves none of its files stored, and the models are not asked about it if they had not been yet.
 - Upload links are for one part of one upload, tied to its size, and last 1 hour. The server lists the parts itself and checks the real size again. Once a file is joined no link can change it, so what was scored is what is stored.
 - A clip that belongs to an account can only be uploaded to and scored by that account, and only that account is given its still frame or the wallet on its claim.
 - Trim points are checked as numbers before they reach ffmpeg, and the length limit is checked again on the part that was cut.

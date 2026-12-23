@@ -44,6 +44,7 @@ export type AccountErrorCode =
   | 'wallet_not_verified' // 403  add the wallet to the account first
   | 'not_eligible' // 422
   | 'already_claimed' // 409
+  | 'clip_blocked' // 409  taken down after a report: no bounty
   | 'daily_cap_reached' // 429
   | 'payout_unavailable' // 503  nothing was sent
   | 'handoff_not_found' // 404
@@ -171,9 +172,11 @@ export interface SignedSiws {
 }
 
 /**
- * POST /api/auth/sign-in/siws (body: SignedSiws, nonce purpose 'sign-in').
- * Signed out or temporary: signs in. Signed in with a real account: adds the
- * wallet to that account instead (tell the person which account that is).
+ * POST /api/auth/sign-in/siws (body: SignedSiws).
+ * Signed out or temporary: use a 'sign-in' nonce, and it signs in. Signed in
+ * with a real account: use an 'add-wallet' nonce, and it adds the wallet to
+ * that account (tell the person which account that is). A 'sign-in' signature
+ * is refused there, so a signature taken on another site cannot join accounts.
  */
 export type SiwsVerifyResponse =
   | { status: 'signed_in'; userId: string; isNewUser: boolean }

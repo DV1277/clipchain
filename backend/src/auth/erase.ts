@@ -1,6 +1,8 @@
 // Deleting clips and accounts. The video, title and result go. The row stays
 // with the file's fingerprints and any claim, so the same file cannot be paid
 // twice.
+import { DAY_MS } from '../clips/retention.ts';
+
 const PARTIAL_UPLOAD_MS = 15 * 60 * 1000; // upload links last 10 minutes
 
 // Clears the clips' content inside `tx` and returns them for removeFiles.
@@ -57,10 +59,18 @@ async function deleteClip(context, userId: string, clipId: string): Promise<bool
 }
 
 async function deleteAccount(context, userId: string) {
+  const keys = await context.submitters.loader();
   const clips = await context.db.transaction(async (tx) => {
     // The account first, then its clips: the same order as joining accounts.
     await tx.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
     const erased = await eraseRows(tx, userId, null, context.clock());
+    // Signing in again the same way must not start the daily limit afresh
+    // (auth/submitter.ts). Only clips that still count towards it.
+    await tx.query(
+      `UPDATE clips SET submitter_keys = COALESCE(submitter_keys, '{}') || $2::text[]
+       WHERE user_id = $1 AND status <> 'awaiting_upload' AND created_at > $3`,
+      [userId, await keys.signIns(tx, userId), new Date(context.clock().getTime() - DAY_MS)],
+    );
     await tx.query('UPDATE clips SET user_id = NULL WHERE user_id = $1', [userId]);
     // Sessions, sign-ins, passkeys, wallets and handoffs go with it.
     await tx.query('DELETE FROM users WHERE id = $1', [userId]);

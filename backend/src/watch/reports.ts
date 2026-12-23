@@ -6,6 +6,7 @@ import type { ReportReason, ReportStatus } from '../../../shared/watch.ts';
 import { ApiError } from '../lib/errors.ts';
 import { invalid, oneOf, text } from '../lib/validate.ts';
 import { record } from './audit.ts';
+import { lockClip } from './lock.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 const URGENT_MS = 48 * HOUR_MS; // the legal limit for intimate images
@@ -21,6 +22,8 @@ const reportStatus = (row): ReportStatus => ({
   createdAt: new Date(row.created_at).toISOString(),
   dueAt: new Date(row.due_at).toISOString(),
   decidedAt: row.decided_at ? new Date(row.decided_at).toISOString() : null,
+  // Yes or no, and nothing else about the clip.
+  matched: row.clip_id !== null,
 });
 
 function createReports({ db, shares, files, clock }) {
@@ -50,6 +53,9 @@ function createReports({ db, shares, files, clock }) {
     const now = clock();
     const ticket = `CC-${randomBytes(8).toString('hex').toUpperCase()}`;
     const row = await db.transaction(async (tx) => {
+      // Before the insert: its foreign key takes a weaker lock on the clip, and
+      // two reports that each then asked for more would deadlock (see lockClip).
+      if (urgent && found) await lockClip(tx, found);
       const { rows } = await tx.query(
         `INSERT INTO reports (ticket, clip_id, url, reason, details, contact, due_at, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,

@@ -7,6 +7,7 @@ import { invalid, text } from '../lib/validate.ts';
 import { HANDLE } from '../routes/me.ts';
 import { record } from './audit.ts';
 import { inEvalSet } from './manifest.ts';
+import { lockClip } from './lock.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CONFIRMATIONS = ['peopleAgreed', 'noPrivatePlaces', 'publicUntilTakenDown'] as const;
@@ -149,7 +150,8 @@ function createShares({ db, storage, files, pipeline, config, clock }) {
   // clip brings it back. Call inside the transaction that saves the report, then
   // delete the public copy with files.removePublic.
   async function hide(tx, clipId: string, actor: string): Promise<void> {
-    // The share row first: the copy job holds it while it decides to go live.
+    // The clip row first, then the share: the order everything here takes them.
+    await lockClip(tx, clipId);
     await tx.query('SELECT 1 FROM shares WHERE clip_id = $1 FOR UPDATE', [clipId]);
     const now = clock();
     await tx.query('UPDATE clips SET watch_hidden_at = COALESCE(watch_hidden_at, $2) WHERE id = $1', [clipId, now]);
@@ -158,9 +160,10 @@ function createShares({ db, storage, files, pipeline, config, clock }) {
   }
 
   const lockForDecision = async (tx, clipId: string) => {
+    await lockClip(tx, clipId);
     const { rows: [share] } = await tx.query(
       `SELECT s.*, c.watch_hidden_at, c.watch_blocked_at, c.status, c.deleted_at, c.storage_deleted_at, c.storage_key
-       FROM shares s JOIN clips c ON c.id = s.clip_id WHERE s.clip_id = $1 FOR UPDATE`,
+       FROM shares s JOIN clips c ON c.id = s.clip_id WHERE s.clip_id = $1 FOR UPDATE OF s`,
       [clipId],
     );
     if (!share) throw new ApiError(404, 'not_found', 'Nobody has asked to share this clip.');

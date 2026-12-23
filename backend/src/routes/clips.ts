@@ -7,7 +7,7 @@ import { isOwner, ownedByAnother, presentClip } from '../clips/view.ts';
 import { DAY_MS } from '../clips/retention.ts';
 import { lock } from '../db/index.ts';
 
-export default function clipRoutes({ db, storage, config, clock, logger, limiter, hashIp, pipeline }) {
+export default function clipRoutes({ db, storage, config, clock, logger, limiter, hashIp, pipeline, submitters }) {
   const router = Router();
   const { limits } = config;
 
@@ -83,15 +83,20 @@ export default function clipRoutes({ db, storage, config, clock, logger, limiter
   // Counting and starting happen under one lock, so parallel requests cannot
   // slip past the daily limits. The total limit is what caps AI spending.
   async function start(clip, size, ipHash, fields) {
+    const keys = await submitters.loader();
     const started = await db.transaction(async (tx) => {
       await lock(tx, 'submissions');
       const now = clock();
+      // The account's own key, and those of its ways to sign in, which clips of
+      // an account deleted since then carry (auth/submitter.ts).
+      const own = fields.userId ? [keys.account(fields.userId)] : [];
+      const mine = fields.userId ? [...own, ...await keys.signIns(tx, fields.userId)] : [];
       const { rows: [counts] } = await tx.query(
         `SELECT COUNT(*)::bigint AS total,
                 COUNT(*) FILTER (WHERE ip_hash = $2)::bigint AS ip,
-                COUNT(*) FILTER (WHERE user_id = $3)::bigint AS account
+                COUNT(*) FILTER (WHERE user_id = $3 OR submitter_keys && $4::text[])::bigint AS account
          FROM clips WHERE status <> 'awaiting_upload' AND created_at > $1`,
-        [new Date(now.getTime() - DAY_MS), ipHash, fields.userId],
+        [new Date(now.getTime() - DAY_MS), ipHash, fields.userId, mine],
       );
       const limitReached = (message) => new ApiError(429, 'daily_limit_reached', message);
       if (counts.total >= limits.clipsPerDayTotal) throw limitReached('Clipchain has scored its maximum number of clips for today. Please try again tomorrow.');
@@ -102,8 +107,7 @@ export default function clipRoutes({ db, storage, config, clock, logger, limiter
       if (fields.temporary) {
         const { rows: [before] } = await tx.query(
           `SELECT COUNT(*) FILTER (WHERE user_id = $1)::bigint AS account,
-                  COUNT(*) FILTER (WHERE ip_hash = $2 AND created_at > $3
-                    AND user_id IN (SELECT id FROM users WHERE is_temporary))::bigint AS ip
+                  COUNT(*) FILTER (WHERE ip_hash = $2 AND created_at > $3 AND submitted_temporary)::bigint AS ip
            FROM clips WHERE status <> 'awaiting_upload'`,
           [fields.userId, ipHash, new Date(now.getTime() - DAY_MS)],
         );
@@ -116,10 +120,11 @@ export default function clipRoutes({ db, storage, config, clock, logger, limiter
       // processing with nothing to process it.
       const { rows } = await tx.query(
         `UPDATE clips SET status = 'processing', size_bytes = $2, ip_hash = $3, created_at = $4, delete_after = $5,
-           user_id = $6, trim_start = $7, trim_end = $8, consented_at = $4, declared_source_key = $9
+           user_id = $6, trim_start = $7, trim_end = $8, consented_at = $4, declared_source_key = $9,
+           submitted_temporary = $10, submitter_keys = $11::text[]
          WHERE id = $1 AND status = 'awaiting_upload' RETURNING *`,
         [clip.id, size, ipHash, now, new Date(now.getTime() + limits.retentionDays * DAY_MS),
-          fields.userId, fields.trimStart, fields.trimEnd, fields.declaredSourceKey],
+          fields.userId, fields.trimStart, fields.trimEnd, fields.declaredSourceKey, fields.temporary, own],
       );
       if (!rows.length) throw alreadySubmitted();
       await pipeline.enqueue(clip.id, tx);

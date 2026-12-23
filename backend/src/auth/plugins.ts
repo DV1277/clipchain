@@ -44,12 +44,16 @@ function siwsPlugin({ db, siws, clock }) {
         method: 'POST',
         body: z.object({ address: z.string(), message: z.string(), signature: z.string() }),
       }, async (ctx) => translated(async () => {
-        const address = await siws.verify(ctx.body, 'sign-in', null);
         const current = await getSessionFromCtx(ctx, { disableRefresh: true });
-        // Already signed in for real: the wallet joins that account.
+        // Already signed in for real: the wallet joins that account, which
+        // takes a signature that says so, made for that account. A signature
+        // made to sign in (on a look-alike site, say) cannot move a wallet or
+        // merge its account into someone else's.
         if (current && !(current.user as any).isAnonymous) {
-          return ctx.json(await attachWallet(db, current.user.id, address, clock()));
+          const added = await siws.verify(ctx.body, 'add-wallet', current.user.id);
+          return ctx.json(await attachWallet(db, current.user.id, added, clock()));
         }
+        const address = await siws.verify(ctx.body, 'sign-in', null);
         const { userId, isNewUser } = await signInWallet(db, address, clock());
         const user = await ctx.context.internalAdapter.findUserById(userId);
         const session = await ctx.context.internalAdapter.createSession(userId);

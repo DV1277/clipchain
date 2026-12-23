@@ -1,5 +1,7 @@
 // What an admin sees and decides. Held clips follow the same rules as the
-// command line (clips/review.ts). Every view and decision goes in the audit log.
+// command line (clips/review.ts). Every decision and every view of a list or a
+// video goes in the audit log. The queue counts do not: the admin screen asks
+// for them every two minutes, which would bury the rest.
 import type {
   AdminQueues, AdminReport, HeldClip, ReportStatus, SharingRequest,
 } from '../../../shared/watch.ts';
@@ -10,6 +12,7 @@ import { createReview } from '../clips/review.ts';
 import { similarity, NEAR_DUPLICATE_THRESHOLD } from '../scoring/fingerprint.ts';
 import { record } from './audit.ts';
 import { shareStatus } from './shares.ts';
+import { lockClip } from './lock.ts';
 import { TICKET, reportStatus } from './reports.ts';
 
 const URGENT = [...URGENT_REASONS];
@@ -24,7 +27,7 @@ function createAdmin({ db, storage, config, analyzer, files, shares, pipeline, c
   const viewed = (adminId: string, action: string, target: string, detail: string = null) =>
     record(db, { actor: adminId, action, target, at: clock(), detail });
 
-  async function queues(adminId: string): Promise<AdminQueues> {
+  async function queues(): Promise<AdminQueues> {
     const { rows: [row] } = await db.query(
       `SELECT
          (SELECT COUNT(*) FROM clips WHERE status = 'needs_review' AND NOT demo AND deleted_at IS NULL)::int AS held,
@@ -35,7 +38,6 @@ function createAdmin({ db, storage, config, analyzer, files, shares, pipeline, c
          (SELECT MIN(due_at) FROM reports WHERE state = 'open' AND reason = ANY($1::text[])) AS urgent_due`,
       [URGENT],
     );
-    await viewed(adminId, 'view_queues', 'queues');
     return { held: row.held, sharing: row.sharing, reports: row.reports, urgentReports: row.urgent, urgentDueAt: iso(row.urgent_due) };
   }
 
@@ -147,6 +149,9 @@ function createAdmin({ db, storage, config, analyzer, files, shares, pipeline, c
           `UPDATE clips SET watch_blocked_at = COALESCE(watch_blocked_at, $2), watch_hidden_at = COALESCE(watch_hidden_at, $2) WHERE id = $1`,
           [report.clip_id, now]);
       } else if (report.clip_id) {
+        // Locked first, so the subquery below starts after any urgent report
+        // that is hiding this clip has committed, and sees it (see lockClip).
+        await lockClip(tx, report.clip_id);
         const { rows } = await tx.query(
           `UPDATE clips SET watch_hidden_at = NULL
            WHERE id = $1 AND watch_hidden_at IS NOT NULL AND watch_blocked_at IS NULL

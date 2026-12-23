@@ -54,6 +54,16 @@ const adoptClips = (tx, userId: string, address: string) => tx.query(
   [userId, address],
 );
 
+// Guesses in Watch go with their account: without them, someone who has seen a
+// score could sign in or join accounts and guess that clip again. Where both
+// guessed one clip, the guess of the account that stays stands, and the other
+// goes with the account that is deleted.
+const moveCalls = (tx, fromId: string, toId: string) => tx.query(
+  `UPDATE calls SET user_id = $2
+   WHERE user_id = $1 AND clip_id NOT IN (SELECT clip_id FROM calls WHERE user_id = $2)`,
+  [fromId, toId],
+);
+
 const walletOwner = async (conn, address: string): Promise<string | null> => (
   await conn.query('SELECT user_id FROM wallets WHERE address = $1', [address])
 ).rows[0]?.user_id ?? null;
@@ -111,6 +121,7 @@ function attachWallet(db, userId: string, address: string, now: Date): Promise<W
     if (owner && !(await signInMethods(tx, owner, true)).length) {
       await tx.query('UPDATE clips SET user_id = $2 WHERE user_id = $1', [owner, userId]);
       await movePush(tx, owner, userId);
+      await moveCalls(tx, owner, userId);
       await tx.query('DELETE FROM users WHERE id = $1', [owner]);
     }
     return added;
@@ -138,6 +149,7 @@ function confirmJoin(db, userId: string, joinToken: unknown, now: Date): Promise
       await tx.query(`UPDATE ${table} SET user_id = $1 WHERE user_id = $2`, [userId, from]);
     }
     await movePush(tx, from, userId);
+    await moveCalls(tx, from, userId);
     await tx.query('DELETE FROM users WHERE id = $1', [from]);
     // Keep what the other account had and this one lacks.
     if (gone.email_verified && !isPlaceholderEmail(gone.email) && isPlaceholderEmail(keep.email)) {
@@ -157,6 +169,7 @@ const moveTemporary = (db, fromId: string, toId: string) => db.transaction(async
   await tx.query('UPDATE clips SET user_id = $1 WHERE user_id = $2', [toId, fromId]);
   await tx.query('UPDATE handoffs SET user_id = $1 WHERE user_id = $2', [toId, fromId]);
   await movePush(tx, fromId, toId);
+  await moveCalls(tx, fromId, toId);
 });
 
 async function listWallets(conn, userId: string): Promise<Wallet[]> {

@@ -73,11 +73,12 @@ test('a guess made before signing in does not stand in the way of signing in', a
   const { watchId } = await h.liveRow({});
   const client = h.browser();
   await client.post(`/api/clips/${watchId}/call`).send({ level: 'rare' }).expect(200);
-  await h.signInWallet(client);
-  // The temporary account is gone, and its guess with it, so nobody counts twice.
+  const { userId } = await h.signInWallet(client);
+  // The temporary account is gone and its guess moved, so nobody counts twice
+  // and nobody guesses again after seeing the score.
   assert.deepEqual((await h.db.query('SELECT * FROM users WHERE is_temporary')).rows, []);
-  assert.deepEqual((await h.db.query('SELECT * FROM calls')).rows, []);
-  assert.equal((await h.feed(client)).items[0].reveal, null);
+  assert.deepEqual((await h.db.query('SELECT user_id, level FROM calls')).rows, [{ user_id: userId, level: 'rare' }]);
+  assert.equal((await h.feed(client)).items[0].reveal.yourCall, 'rare');
 });
 
 test('you cannot guess your own clip, or one that is not in Watch', async (t) => {

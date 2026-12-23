@@ -8,8 +8,9 @@ import { sha256File } from './fingerprint.ts';
 import { CLASSES, EXAMPLES } from './baselines.ts';
 import config from '../config.ts';
 
-// Scores one clip. Always resolves: every failure becomes an outcome that does
-// not pay. `deps` exists so tests can replace the models.
+// Scores one clip. A failure becomes an outcome that does not pay, except one:
+// a copy that ran out of time, or was killed by the host, throws, because it says
+// nothing about the video and the pipeline tries again. `deps` exists so tests can replace the models.
 type Deps = { prepare?: typeof prepareClip; gemini?: typeof askGemini; twelvelabs?: typeof askTwelveLabs };
 type Job = { filePath: string; declaredCategory?: string | null; onStage?: (stage: string, state: string) => unknown };
 
@@ -79,10 +80,9 @@ async function analyzeClip({ filePath, declaredCategory, onStage }: Job, deps: D
     proxy = await prepare(filePath);
   } catch (err) {
     console.error(`[scoring] could not prepare the clip: ${err.message}`);
+    if (err.interrupted) throw err;
     await Promise.all([report('twelvelabs', 'error'), report('gemini', 'error'), report('scoring', 'skipped')]);
-    const message = err.interrupted
-      ? 'This video was too much for our server to convert, so it has no score. Try a shorter clip, or one recorded in 1080p.'
-      : 'This video could not be read, so it has no score. Try exporting it again as MP4.';
+    const message = 'This video could not be read, so it has no score. Try exporting it again as MP4.';
     return { outcome: 'unscorable', scoreX10: null, receipt: null, message };
   }
 

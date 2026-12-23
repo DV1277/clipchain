@@ -246,7 +246,7 @@ test('signing with a wallet while signed in with Google or email adds it to the 
   await h.signInGoogle(client, { sub: 'g', email: 'g@example.com' }).expect(200);
   const { user } = await h.me(client);
   const first = newWallet();
-  const res = await h.verify(client, await h.siws(client, first)).expect(200);
+  const res = await h.verify(client, await h.siws(client, first, { purpose: 'add-wallet' })).expect(200);
   assert.deepEqual(res.body, { status: 'wallet_added', userId: user.id });
 
   const second = newWallet();
@@ -281,7 +281,7 @@ async function twoAccounts(h) {
   const walletClient = h.browser();
   const { userId: other, wallet } = await h.signInWallet(walletClient);
   const clips = [await h.ownClip(other), await h.ownClip(other), await h.ownClip(other)];
-  const res = await h.verify(google, await h.siws(google, wallet)).expect(200);
+  const res = await h.verify(google, await h.siws(google, wallet, { purpose: 'add-wallet' })).expect(200);
   return { google, walletClient, keep, other, wallet, clips, join: res.body };
 }
 const ownerCounts = async (h) => Object.fromEntries((await h.rows('SELECT user_id, COUNT(*)::int AS n FROM clips GROUP BY user_id'))
@@ -326,7 +326,7 @@ test('a wallet account with no clips needs no question; an empty one goes away',
   const { userId: empty, wallet } = await h.signInWallet(h.browser());
   const client = h.browser();
   await h.signInEmail(client, 'e@example.com');
-  const res = await h.verify(client, await h.siws(client, wallet)).expect(200);
+  const res = await h.verify(client, await h.siws(client, wallet, { purpose: 'add-wallet' })).expect(200);
   assert.equal(res.body.status, 'wallet_added');
   assert.deepEqual(await h.rows('SELECT * FROM users WHERE id = $1', [empty]), []);
 });
@@ -360,7 +360,7 @@ test('a Google sign-in can be removed only while another way in remains', async 
   const [google] = (await h.me(client)).methods;
   assert.equal(google.kind, 'google');
   assert.equal(code(await client.delete(`/api/me/methods/google/${google.id}`).expect(409)), 'last_sign_in_method');
-  await h.verify(client, await h.siws(client, newWallet())).expect(200);
+  await h.verify(client, await h.siws(client, newWallet(), { purpose: 'add-wallet' })).expect(200);
   const { body } = await client.delete(`/api/me/methods/google/${google.id}`).expect(200);
   assert.deepEqual(body.methods.map((m) => m.kind), ['wallet']);
 });
@@ -483,7 +483,7 @@ test('logs carry no wallet address, email, code or link', async (t) => {
   const email = 'private@example.com';
   const wallet = newWallet();
   await h.signInEmail(client, email);
-  await h.verify(client, await h.siws(client, wallet)).expect(200);
+  await h.verify(client, await h.siws(client, wallet, { purpose: 'add-wallet' })).expect(200);
   await h.signInGoogle(h.browser(), { sub: 'x', email, verified: false });
   await client.post('/api/auth/revoke-sessions').set('Origin', 'https://evil.example').send({}).expect(403);
   await h.rows('DROP TABLE handoffs');

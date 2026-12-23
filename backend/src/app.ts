@@ -11,6 +11,7 @@ import { CLIENT_HEADER, createAuth } from './auth/index.ts';
 import { createSessions, sameOrigin } from './auth/session.ts';
 import { clearOldHits, takeHit } from './auth/limits.ts';
 import { redact } from './auth/redact.ts';
+import { createSubmitterKeys } from './auth/submitter.ts';
 import metaRoutes from './routes/meta.ts';
 import uploadRoutes from './routes/uploads.ts';
 import clipRoutes from './routes/clips.ts';
@@ -131,7 +132,10 @@ function createApp({
     reports: createReports({ db, shares, files, clock }),
     admin: createAdmin({ ...shared, files, shares, pipeline: services.pipeline }),
   };
-  const context = { ...shared, ...services, ...watch, auth, sessions, limiter: createLimiter({ enabled: rateLimits, db, clock, hashIp }), hashIp };
+  const context = {
+    ...shared, ...services, ...watch, auth, sessions, hashIp, submitters: createSubmitterKeys(db),
+    limiter: createLimiter({ enabled: rateLimits, db, clock, hashIp }),
+  };
 
   const app = express();
   app.locals.services = services;
@@ -200,8 +204,9 @@ function createApp({
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     const known = toApiError(err);
-    // A handoff code in a path is a secret, and errors can quote their input.
-    const path = req.path.replace(/\/handoffs\/[^/]+/, '/handoffs/[code]');
+    // A handoff code in a path is a secret, and a path can name a wallet. Express
+    // routes without regard to case, so the code is found the same way.
+    const path = redact(req.path.replace(/\/handoffs\/[^/]+/i, '/handoffs/[code]'));
     if (!known) logger.error(`[http] ${req.method} ${path}:`, redact(err.stack || err.message));
     const { status, code, message }: { status: number; code: string; message: string } = known
       || { status: 500, code: 'internal_error', message: 'Something went wrong on our side. Please try again.' };

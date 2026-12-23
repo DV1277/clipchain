@@ -12,7 +12,7 @@
 | Bounty program | `onchain/` | Rust, Anchor. Deployed on devnet |
 | Shared rules | `shared/` | Rarity classes, bounty formula and API types, read by both the API and the website |
 
-By default the API is one process. It scores clips from a job queue (two at a time), settles payouts every 30 seconds, and every 6 hours deletes expired clips and old temporary accounts. With `SCORING_WORKER=separate` and a shared Postgres, scoring and deletion move to `npm run worker`, so the process that opens uploaded videos never holds the payout key.
+By default the API is one process. It scores clips from a job queue (two at a time), settles payouts every 30 seconds, and every 6 hours deletes expired clips and old temporary accounts. With `SCORING_WORKER=separate` and a shared Postgres, scoring, deletion and notifications move to `npm run worker`, so the process that opens uploaded videos never holds the payout key.
 
 ## Clip lifecycle
 
@@ -42,7 +42,9 @@ stateDiagram-v2
 
 For local development, `ANALYZER=fake` replaces both models with made-up readings chosen by the file's hash, so the whole flow runs with no AI keys and no cost. The server refuses it when `NODE_ENV=production`.
 
-Jobs are rows in the `jobs` table. A worker takes one with `FOR UPDATE SKIP LOCKED` and holds it with a 90-second lease that it renews every 30 seconds. If a worker stops mid-clip, the lease runs out and any worker takes the job over. After three attempts a clip is marked as `error`.
+A clip can be deleted while it is processing. The worker records a cut file or a still only for a clip that is still processing and not deleted, deletes what it wrote if not, asks no model about a deleted clip, and removes the clip's files again when its job ends.
+
+Jobs are rows in the `jobs` table. A worker takes one with `FOR UPDATE SKIP LOCKED` and holds it with a 90-second lease that it renews every 30 seconds. If a worker stops mid-clip, the lease runs out and any worker takes the job over. After three attempts a clip is marked as `error`. A probe or conversion that runs out of time, or is killed by the host, is retried the same way: it says nothing about the video, so it never makes a clip `unscorable`.
 
 ## Accounts
 
@@ -54,9 +56,11 @@ The website passes `/api/*` on to the API (`API_ORIGIN` in `frontend/next.config
 | Wallet | Signs a one-time message. The first time, this makes the account | Clips sent in earlier with that address |
 | Google, Apple, email code | Signs in. A passkey can be added afterwards | |
 | Temporary, then signing in | As above | The temporary account's clips, then it is deleted |
-| Signed in, then signing with another wallet | The wallet is added. If it has its own account with clips, the person is asked first | Everything, after they confirm |
+| Signed in, then signing with another wallet | Signs an "add this wallet" message, not a sign-in one. The wallet is added. If it has its own account with clips, the person is asked first | Everything, after they confirm |
 
-Deleting a clip or an account removes the video, title and result. The row stays with the file fingerprints and any payment, so the same file cannot be paid again.
+Guesses in Watch move with the clips. Where both accounts guessed one clip, the guess of the account that stays is kept.
+
+Deleting a clip or an account removes the video, title and result. The row stays with the file fingerprints and any payment, so the same file cannot be paid again. It also still counts towards the daily limits ([how](SECURITY.md#draining-the-bounty-pool-or-the-ai-budget)).
 
 A temporary account that is 7 days old and holds no clip is deleted with its sessions (`backend/src/clips/retention.ts`). An upload that can still be sent in counts as a clip.
 
@@ -121,6 +125,7 @@ A clip that belongs to an account can only be uploaded to, scored and pictured b
 | `wallet_not_verified` | 403 | The wallet is not on your account |
 | `not_found` | 404 | No such clip, or it is not yours |
 | `already_claimed` | 409 | This clip was already paid |
+| `clip_blocked` | 409 | An admin took the clip down after a report |
 | `handoff_not_found` | 404 | The link is wrong, or a newer one replaced it |
 | `handoff_expired`, `handoff_used` | 410 | The link is older than 10 minutes or was used |
 | `not_eligible` | 422 | The clip cannot be paid |
@@ -131,7 +136,7 @@ A clip that belongs to an account can only be uploaded to, scored and pictured b
 
 | Table | Holds |
 |---|---|
-| `clips` | Upload details, owner, title, category, location, wallet, trim points, still frame, source keys, fingerprints, score, receipt, status |
+| `clips` | Upload details, owner, title, category, location, wallet, trim points, still frame, source keys, fingerprints, score, receipt, status, and for the daily limits whether it was sent before signing in and keyed hashes of who sent it |
 | `claims` | One row per paid clip: wallet, amount, signature, status. `clip_id` and `clip_hash` are both unique |
 | `claim_challenges` | Left from the old claim flow. Nothing writes to it now |
 | `users`, `sessions`, `accounts`, `passkeys`, `verifications` | Better Auth: people, sign-ins and one-time values |
@@ -168,7 +173,7 @@ stateDiagram-v2
 3. The private copy lets a hidden clip be restored after the original is deleted (30 days). Taking a clip down deletes both copies.
 4. Every 10 minutes the worker sweeps: it deletes files that should be gone and queues copies that have no job.
 
-The feed lists `live` shares, newest or rarest first, never two in a row from one person. Items carry their own ID, not the clip's. An urgent report hides the clip; keeping it brings it back, and taking it down stops it being shared again.
+The feed lists `live` shares, newest or rarest first, never two in a row from one person. It is read from the database a page at a time: the cursor names the last clip shown and, when one person's clips are waiting their turn, how far it has read and where their wait began, all by watch ID. Items carry their own ID, not the clip's. An urgent report hides the clip; keeping it brings it back, and taking it down stops it being shared again or paid. Hiding, keeping, approving and going live each lock the clip's row before deciding (`backend/src/watch/lock.ts`).
 
 **Flashing.** While scoring, and again on the copy if that was missed, the worker looks for more than three large brightness swings in any second over at least an eighth of the picture, and sets `clips.flashes`.
 
@@ -176,7 +181,7 @@ The feed lists `live` shares, newest or rarest first, never two in a row from on
 
 **Admins.** `npm run admin -- grant <handle or email>` (and `revoke`). Held clips follow the same rules in the admin queue as in `npm run review`.
 
-A separate worker needs the public store's settings, and its database login must be able to write `shares` as well as `clips` and `jobs`. It never needs `claims`, `wallets` or a payout key.
+A separate worker needs the public store's settings, and the same `VAPID_*` and `BOUNTY_*` values as the API. It sends the notifications. It never writes `claims` or `wallets` and never holds a payout key, but it does read `claims`, and it writes more than `clips` and `jobs`: the full list of grants is in [DEPLOY.md](DEPLOY.md#optional-score-clips-in-a-separate-worker).
 
 ## Claims, and why the signature is saved before sending
 

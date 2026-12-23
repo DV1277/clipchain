@@ -247,13 +247,23 @@ function createPipeline({
   }
 
   // ---- one clip ---------------------------------------------------------------
+  // Still waiting for this job's result. A clip its owner deletes while it is
+  // processed stops being wanted at any moment, so everything this worker
+  // stores, and the AI calls, check it again.
+  const STILL_WANTED = `status = 'processing' AND deleted_at IS NULL`;
+  async function stillWanted(id) {
+    const { rows } = await db.query(`SELECT 1 FROM clips WHERE id = $1 AND ${STILL_WANTED}`, [id]);
+    return rows.length > 0;
+  }
+
   async function run(id) {
     const { rows } = await db.query(
       `UPDATE clips SET attempts = attempts + 1 WHERE id = $1 AND status = 'processing' RETURNING *`,
       [id],
     );
     const clip = rows[0];
-    if (!clip) return;
+    // Deleted before this job ran, or after a worker stopped half way.
+    if (!clip) return removeIfDeleted(id);
 
     const stages = createStageWriter(id);
     // Every temp file of this run starts with the same name, so all of them go.
@@ -264,6 +274,13 @@ function createPipeline({
       await fs.promises.mkdir(config.tmpDir, { recursive: true });
       await processFile(clip, filePath, stages);
     } catch (err) {
+      // ffmpeg or ffprobe ran out of time, or was killed by the host: nothing
+      // is known to be wrong with the video. The clip stays 'processing', so
+      // its job runs again. After MAX_ATTEMPTS it is our error, never a verdict.
+      if (err.interrupted && clip.attempts < MAX_ATTEMPTS) {
+        logger.error(`[pipeline] ${id} was cut short and will be tried again:`, err.message);
+        return;
+      }
       const rejection = toRejection(err);
       if (rejection.status === 'error') logger.error(`[pipeline] ${id} failed:`, err.message);
       // Why a file could not be read, so a wrong "Couldn't read it" can be traced.
@@ -275,6 +292,27 @@ function createPipeline({
       const names = await fs.promises.readdir(config.tmpDir).catch(() => []);
       await Promise.all(names.filter((name) => name.startsWith(tmpName))
         .map((name) => fs.promises.rm(path.join(config.tmpDir, name), { force: true })));
+      // Deleting it removed what was stored then. This run may have added to it.
+      await removeIfDeleted(id);
+    }
+  }
+
+  // A deleted clip keeps no file, whatever was written after it was deleted.
+  async function removeIfDeleted(id) {
+    try {
+      const { rows: [clip] } = await db.query(
+        'SELECT storage_key, spare_key FROM clips WHERE id = $1 AND deleted_at IS NOT NULL', [id]);
+      if (!clip) return;
+      try {
+        for (const key of [clip.storage_key, clip.spare_key, stillKeyFor(id)]) if (key) await storage.delete(key);
+        await db.query('UPDATE clips SET storage_deleted_at = COALESCE(storage_deleted_at, $2), still_key = NULL WHERE id = $1', [id, clock()]);
+      } catch (err) {
+        // Unmarked again, so the retention job comes back for them.
+        await db.query('UPDATE clips SET storage_deleted_at = NULL WHERE id = $1', [id]);
+        throw err;
+      }
+    } catch (err) {
+      logger.error(`[pipeline] could not delete the files of ${id}:`, err.message);
     }
   }
 
@@ -302,6 +340,9 @@ function createPipeline({
       const duplicate = await findExact(db, clip.id, sha256);
       if (duplicate) throw duplicateRejection(duplicate);
     }
+
+    // Deleted while it was being read: the models are not paid for it.
+    if (!await stillWanted(clip.id)) return;
 
     // The models are the slow part, so the fingerprint is taken while they
     // work. Near copies are caught when the result is saved, which costs their
@@ -389,14 +430,23 @@ function createPipeline({
     const key = trimmedKeyFor(clip.storage_key, extension);
     const { size } = await fs.promises.stat(filePath);
     const { rows } = await db.query(
-      'UPDATE clips SET spare_key = $2 WHERE id = $1 AND NOT trim_applied RETURNING id', [clip.id, key]);
-    if (!rows.length) return; // another worker has done it
+      `UPDATE clips SET spare_key = $2 WHERE id = $1 AND NOT trim_applied AND ${STILL_WANTED} RETURNING id`, [clip.id, key]);
+    if (!rows.length) return; // another worker has done it, or the clip is gone
     await storage.put(key, filePath, VIDEO_TYPES[extension]);
     const { rows: swapped } = await db.query(
       `UPDATE clips SET storage_key = $2, spare_key = storage_key, size_bytes = $3, content_type = $4, trim_applied = true
-       WHERE id = $1 AND NOT trim_applied RETURNING spare_key`,
+       WHERE id = $1 AND NOT trim_applied AND ${STILL_WANTED} RETURNING spare_key`,
       [clip.id, key, size, VIDEO_TYPES[extension]]);
     if (swapped.length) await deleteSpare(clip.id, swapped[0].spare_key);
+    else await deleteUnused(clip.id, 'storage_key', key);
+  }
+
+  // Deletes a file just written for a clip that no longer takes it. Another
+  // worker may have recorded the same name and finished: then it stays.
+  async function deleteUnused(id, column: 'storage_key' | 'still_key', key) {
+    const { rows } = await db.query(
+      `SELECT 1 FROM clips WHERE id = $1 AND ${column} = $2 AND deleted_at IS NULL AND storage_deleted_at IS NULL`, [id, key]);
+    if (!rows.length) await storage.delete(key);
   }
 
   // The name stays on the clip: retention deletes it once more when no upload
@@ -417,7 +467,9 @@ function createPipeline({
     try {
       await video.still(filePath, output, durationSeconds);
       await storage.put(key, output, 'image/jpeg');
-      await db.query('UPDATE clips SET still_key = $2 WHERE id = $1', [clip.id, key]);
+      const { rows } = await db.query(
+        `UPDATE clips SET still_key = $2 WHERE id = $1 AND ${STILL_WANTED} RETURNING id`, [clip.id, key]);
+      if (!rows.length) await deleteUnused(clip.id, 'still_key', key);
     } catch (err) {
       logger.error(`[pipeline] no still frame for ${clip.id}:`, err.message);
     } finally {

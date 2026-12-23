@@ -93,8 +93,9 @@ async function presentClip(clip, claim, { config, storage, userId = null }): Pro
 // The one rule for "may this clip be paid". Duplicates have their own status,
 // so they can never be 'scored'. The wallet is chosen when the bounty is
 // claimed, so it is not part of this rule; demo clips (the old site's "try
-// without a wallet") are never paid.
-const isPayable = (clip) => clip.status === 'scored' && !clip.demo
+// without a wallet") are never paid, and neither is one taken down after a
+// report.
+const isPayable = (clip) => clip.status === 'scored' && !clip.demo && !clip.watch_blocked_at
   && Boolean(clip.sha256) && Number(clip.payout_lamports) > 0;
 
 export { clipView, presentClip, claimView, isOwner, ownedByAnother, isPayable, chewStage, initialStages, STAGE_NAMES };

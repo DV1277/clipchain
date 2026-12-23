@@ -21,6 +21,7 @@ This describes what the code in this repo does, and what the AI providers' terms
 | The one-score-per-video key: a hash of parts of the video you picked | No set limit. It is used to score each video only once, however it is cut |
 | When you ticked the consent box, and the times you picked | No set limit |
 | A hash of your IP address, used for daily limits | About 2 days, then removed from the clip |
+| Keyed hashes of your account and, if you delete it, of how you signed in, also for daily limits | About 2 days, then removed from the clip. They stay that long after you delete the account, so deleting it does not reset the limit |
 | The same hash, to count requests per hour | A few hours |
 | Feedback answers | Until the clip is deleted |
 

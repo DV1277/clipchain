@@ -178,6 +178,9 @@ export interface ReportStatus {
   createdAt: string
   dueAt: string
   decidedAt: string | null
+  /** False when the link or id given matched no clip, so an urgent report has
+   *  hidden nothing yet: check it and report again with the clip's own link. */
+  matched: boolean
 }
 
 // --------------------------------------------------------------- admin --------

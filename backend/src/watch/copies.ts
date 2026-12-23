@@ -9,6 +9,7 @@ import { ffmpeg, inputArgs, threads } from '../scoring/media.ts';
 import { probe } from '../scoring/fingerprint.ts';
 import { still } from '../clips/video.ts';
 import { detectFlashes } from './flashes.ts';
+import { lockClip } from './lock.ts';
 
 const MAX_ATTEMPTS = 3;
 const MAX_COPY_BYTES = 200 * 1024 * 1024;
@@ -116,6 +117,9 @@ function createCopies({ db, storage, files, config, clock, logger }) {
 
     // Taken down, hidden or deleted while the copy was being made?
     const after = await db.transaction(async (tx) => {
+      // The clip row first, in its own statement (see lockClip): then `wanted`
+      // is read as it is now, not as it was before a wait.
+      await lockClip(tx, clipId);
       const share = await load(tx, clipId, 'FOR UPDATE OF s');
       if (share?.wanted) {
         await tx.query(

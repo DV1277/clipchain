@@ -12,8 +12,10 @@ const POLL_MS = 1500;
 const UNSIGNED_STALE_MS = 2 * 60 * 1000;
 
 // May this clip be paid to its account? Where it goes is chosen at claim time,
-// so no wallet is needed on the clip itself.
-const isClaimable = (clip) => clip.status === 'scored' && !clip.demo && !clip.deleted_at
+// so no wallet is needed on the clip itself. A clip a person took down after a
+// report is not paid. An open report alone changes nothing: anyone can file
+// one, and could block anybody's bounty with it.
+const isClaimable = (clip) => clip.status === 'scored' && !clip.demo && !clip.deleted_at && !clip.watch_blocked_at
   && Boolean(clip.sha256) && Number(clip.payout_lamports) > 0;
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -22,6 +24,7 @@ const errors = {
   notFound: () => new ApiError(404, 'not_found', 'There is no clip with that id.'),
   notEligible: (reason) => new ApiError(422, 'not_eligible', reason || 'This clip cannot be paid.'),
   alreadyClaimed: () => new ApiError(409, 'already_claimed', 'The bounty for this clip has already been claimed.'),
+  blocked: () => new ApiError(409, 'clip_blocked', 'This clip was taken down after a report, so it cannot be paid.'),
   walletNotVerified: () => new ApiError(403, 'wallet_not_verified', 'Add this wallet to your account first.'),
   handoffUsed: () => new ApiError(410, 'handoff_used', 'This link has already been used.'),
   dailyCap: () => new ApiError(429, 'daily_cap_reached', 'The daily payout limit has been reached. Please try again tomorrow.'),
@@ -67,6 +70,7 @@ function createClaims({ db, driver, config, clock, logger, confirmWaitMs = CONFI
       [clipId, userId],
     );
     if (!rows[0]) throw errors.notFound();
+    if (rows[0].watch_blocked_at) throw errors.blocked();
     return rows[0];
   }
 

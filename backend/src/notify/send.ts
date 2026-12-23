@@ -2,6 +2,7 @@
 // pipeline. Switched off when no VAPID keys are set.
 import webpush from 'web-push';
 import { messageFor } from './messages.ts';
+import { isPushEndpoint } from './subscription.ts';
 import type { Kind } from './outbox.ts';
 
 const POLL_MS = 3000;
@@ -17,7 +18,7 @@ const SWITCH: Record<Kind, string> = { score_ready: 'score_ready', decided: 'dec
 // How many bounties wait to be claimed, for the number on the app's icon. The
 // same rule as TO_CLAIM in routes/chain.ts.
 const UNCLAIMED = `SELECT COUNT(*)::int AS n FROM clips
-  WHERE user_id = $1 AND deleted_at IS NULL AND status = 'scored' AND NOT demo AND sha256 IS NOT NULL AND payout_lamports > 0
+  WHERE user_id = $1 AND deleted_at IS NULL AND status = 'scored' AND NOT demo AND watch_blocked_at IS NULL AND sha256 IS NOT NULL AND payout_lamports > 0
     AND NOT EXISTS (SELECT 1 FROM claims c WHERE (c.clip_id = clips.id AND c.status <> 'failed')
       OR (c.clip_id <> clips.id AND c.clip_hash = clips.sha256))`;
 
@@ -62,6 +63,11 @@ function createNotifier({ db, config, clock = () => new Date(), logger = console
     let delivered = 0;
     let failed = 0;
     await Promise.all(subscriptions.map(async (s) => {
+      // Never sent to an address the rule of today refuses.
+      if (!isPushEndpoint(s.endpoint)) {
+        await db.query('DELETE FROM push_subscriptions WHERE id = $1', [s.id]);
+        return;
+      }
       try {
         await send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
           vapidDetails: { subject: keys.subject, publicKey: keys.publicKey, privateKey: keys.privateKey },
