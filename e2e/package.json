@@ -1,0 +1,21 @@
+{
+  "name": "clipchain-e2e",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18 <27"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:update-snapshots": "playwright test status --update-snapshots",
+    "browsers": "playwright install chromium firefox webkit"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}
