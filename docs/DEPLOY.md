@@ -207,7 +207,7 @@ The live site runs on Netlify at `cryptoisnotdead.tech`. Use either Vercel or Ne
 2. Under **Site configuration** > **Environment variables**, add:
    - `API_ORIGIN`: the Render address, for example `https://clipchain-api.onrender.com`. Read when the site is built, so redeploy after changing it.
    - `PROXY_SECRET`: the same value as on Render.
-   - `CLIENT_IP_HEADER`: `x-nf-client-connection-ip`, the header Netlify sets to the visitor's address. Without it every visitor shares one set of limits.
+   - `CLIENT_IP_HEADER`: `x-forwarded-for`. Netlify adds the visitor's address to the end of that header, after anything the browser sent, and the website passes on only that last entry. (`x-nf-client-connection-ip` does not reach the website's proxy on Netlify.) Without it every visitor shares one set of limits.
    - `NEXT_PUBLIC_SITE_URL`: `https://cryptoisnotdead.tech`.
    Do not set `NEXT_PUBLIC_API_URL`.
 3. **Domain management**: add the domain. At the registrar, the apex `A` record points to Netlify's load balancer (`75.2.60.5`) and `www` is a `CNAME` to the site's `netlify.app` name. Netlify issues the certificate.

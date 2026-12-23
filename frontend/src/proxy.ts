@@ -12,18 +12,27 @@ const IP_HEADER = 'x-clipchain-client-ip'
 // and a matcher does not, so /API/... would otherwise go by unmarked.
 export const config = { matcher: '/:api([Aa][Pp][Ii])/:path*' }
 
+// The address the host itself saw, or null. Only what the host writes is
+// believed. Vercel writes x-real-ip over whatever the browser sent. Netlify's
+// middleware does not get x-nf-client-connection-ip, but Netlify adds the
+// address it saw to the end of x-forwarded-for, after anything the browser
+// sent, so there only the last entry counts (CLIENT_IP_HEADER=x-forwarded-for).
+// Anywhere else a browser could choose the value, so nothing is passed on.
+function clientIp(request: NextRequest): string | null {
+  const name = (process.env.CLIENT_IP_HEADER || (process.env.VERCEL ? 'x-real-ip' : '')).toLowerCase()
+  const value = name ? request.headers.get(name) : null
+  if (!value) return null
+  const ip = name === 'x-forwarded-for' ? value.split(',').at(-1) : value
+  return ip?.trim() || null
+}
+
 export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers)
   headers.delete(SECRET_HEADER)
   headers.delete(IP_HEADER)
 
   const secret = process.env.PROXY_SECRET
-  // Only a host's own header is believed, because the host writes it over
-  // whatever the browser sent: x-real-ip on Vercel, and on Netlify the one
-  // named in CLIENT_IP_HEADER (x-nf-client-connection-ip). Anywhere else a
-  // browser could choose it, so nothing is passed on.
-  const header = process.env.CLIENT_IP_HEADER || (process.env.VERCEL ? 'x-real-ip' : null)
-  const ip = header ? request.headers.get(header) : null
+  const ip = clientIp(request)
   if (secret && ip) {
     headers.set(SECRET_HEADER, secret)
     headers.set(IP_HEADER, ip)
