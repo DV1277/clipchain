@@ -24,14 +24,14 @@ This describes what the code in this repo does, and what the AI providers' terms
 | Keyed hashes of your account and, if you delete it, of how you signed in, also for daily limits | About 2 days, then removed from the clip. They stay that long after you delete the account, so deleting it does not reset the limit |
 | The same hash, to count requests per hour | A few hours |
 | Feedback answers | Until the clip is deleted |
-| A report about a clip: what was written, the link given and any contact details. A copyright report also holds the reporter's name, postal address, phone, email, signature and which work is theirs | 1 year after the report is closed, then deleted (to be confirmed with the lawyer) |
+| A report about a clip: what was written, the link given and any contact details. A copyright report also holds the reporter's name, postal address, phone, email, signature and which work is theirs | 1 year after the report is closed, then deleted |
 | A report's ticket number, dates, category and outcome, and the audit log | No set limit |
-| After a child-safety report is sent to NCMEC: the clip's files, its record, the account's handle, email and wallet addresses, and the report | 1 year from our report, apart from the account (to be confirmed with the lawyer). Then deleted |
+| After a child-safety report is sent to NCMEC: the clip's files, its record, the account's handle, email and wallet addresses, and the report | 1 year from our report, apart from the account. Then deleted |
 
 **The two exceptions to 30 days.**
 
 - **You share it.** While a request to share waits for a person, the video is kept up to 7 days more. If it goes into Watch, the shared copy stays until you take it down.
-- **The law.** If a report says a child may be at risk, the files are kept while a person checks it, and they cannot be deleted then. If it is reported to NCMEC, they are kept for 1 year, even if you delete your account (to be confirmed with the lawyer). See [Reports](#reports).
+- **The law.** If a report says a child may be at risk, the files are kept while a person checks it, and they cannot be deleted then. If it is reported to NCMEC, they are kept for 1 year, even if you delete your account. See [Reports](#reports).
 
 **If you pick part of a video.** Where your browser can, it cuts the video on your device and only the part you picked is sent. Where it cannot, the whole file is sent, our server cuts it, and the cut file replaces the original, which is deleted then. The copy can run a fraction of a second past the end you picked. If the cut fails, the original is deleted at once, like any clip that cannot be scored.
 
@@ -96,9 +96,9 @@ Sources: [terms of use](https://www.twelvelabs.io/terms-of-use) (updated 25 Augu
 
 ## Reports
 
-The 1 year for report details (`REPORT_DETAILS_YEARS` in `shared/watch.ts`) is **to be confirmed with the lawyer.** When it ends, contact details and free text are deleted from the report: the message, the link, the reviewer's note and the copyright notice. The audit log is never changed, so the reason an admin wrote when keeping a clip or refusing a share stays in it. A report under preservation waits until that ends.
+Report details are kept 1 year after a report closes (`REPORT_DETAILS_YEARS` in `shared/watch.ts`), as confirmed with the lawyer. When it ends, contact details and free text are deleted from the report: the message, the link, the reviewer's note and the copyright notice. The audit log is never changed, so the reason an admin wrote when keeping a clip or refusing a share stays in it. A report under preservation waits until that ends.
 
-While a child-safety report is open, the clip and the account cannot be deleted. Once one is sent to NCMEC, what has to be kept is held for 1 year (`PRESERVATION_YEARS`), apart from the account: deleting the clip or the account does not delete it, and it is not in the data download. 18 U.S.C. 2258A(h), as amended by the REPORT Act of 2024, sets one year. **To be confirmed with the lawyer.** See [MODERATION.md](MODERATION.md).
+While a child-safety report is open, the clip and the account cannot be deleted. Once one is sent to NCMEC, what has to be kept is held for 1 year (`PRESERVATION_YEARS`), apart from the account: deleting the clip or the account does not delete it, and it is not in the data download. 18 U.S.C. 2258A(h), as amended by the REPORT Act of 2024, sets one year, confirmed with the lawyer. See [MODERATION.md](MODERATION.md).
 
 ## Downloading your data
 

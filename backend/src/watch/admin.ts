@@ -123,8 +123,8 @@ function createAdmin({ db, storage, config, analyzer, files, shares, preservatio
   }
 
   // The clip as it stood when it was reported to NCMEC, with what says whose it
-  // is. Held apart from the account, which may be deleted afterwards. TO BE
-  // CONFIRMED WITH THE LAWYER: what has to be in it (18 U.S.C. 2258A(h)).
+  // is. Held apart from the account, which may be deleted afterwards. What it
+  // holds was confirmed with the lawyer on 24 Dec 2026 (18 U.S.C. 2258A(h)).
   async function snapshot(tx, clipId: string) {
     const { rows: [clip] } = await tx.query('SELECT * FROM clips WHERE id = $1', [clipId]);
     const { rows: [share] } = await tx.query('SELECT * FROM shares WHERE clip_id = $1', [clipId]);

@@ -14,7 +14,7 @@ const KEPT = 'preserved/';
 
 // 18 U.S.C. 2258A(h), as amended by the REPORT Act of 2024: a completed report
 // to the CyberTipline is a request to preserve what it is about for one year.
-// TO BE CONFIRMED WITH THE LAWYER: the period, and what must be kept.
+// The period and what is kept were confirmed with the lawyer on 24 Dec 2026.
 function preserveUntil(reportedAt: Date): Date {
   const until = new Date(reportedAt);
   until.setUTCFullYear(until.getUTCFullYear() + PRESERVATION_YEARS);

@@ -7,8 +7,8 @@
 //     lawyer has not read it or the steps behind it.)
 //  2. Child abuse material: report known cases to NCMEC, turn on scanning for
 //     the public storage address and confirm it covers this setup, write down
-//     the steps. (Holding files and a draft of the steps, docs/MODERATION.md,
-//     are built. No lawyer has read them, and there is no scanning.)
+//     the steps. (Holding files and the steps, docs/MODERATION.md,
+//     are built and confirmed with the lawyer. There is no scanning.)
 //  3. Copyright: publish a takedown route and register a DMCA agent.
 //  4. A person approves every clip before it goes public.
 //  5. These pages: today's consent covers analysis only, not publishing.
@@ -118,9 +118,9 @@ export default function PrivacyPage() {
                   ['A scrambled form of your network address, for daily limits', 'About 2 days, then removed from the clip.'],
                   ['If you delete your account: scrambled forms of its sign-in details on your clips from the last day or two, so deleting and starting again does not reset the daily limits', 'About 2 days.'],
                   ['Feedback you give on a score', 'No set limit.'],
-                  ['A report you send about a clip: what you wrote, the link you gave and, if you add it, how to reach you. A copyright report also holds your name, postal address, phone, email and signature, and which work is yours. Only the person who reviews reports sees these.', `${REPORT_DETAILS_YEARS} year after the report is closed, then deleted. This period is still to be confirmed with a lawyer.`],
+                  ['A report you send about a clip: what you wrote, the link you gave and, if you add it, how to reach you. A copyright report also holds your name, postal address, phone, email and signature, and which work is yours. Only the person who reviews reports sees these.', `${REPORT_DETAILS_YEARS} year after the report is closed, then deleted.`],
                   ['The ticket number of a report, its dates, its category and what was decided', 'No set limit.'],
-                  ['Files and records we must keep by law after a report about a child’s safety', `${PRESERVATION_YEARS} year from our report to the authorities, apart from your account. This period is still to be confirmed with a lawyer.`],
+                  ['Files and records we must keep by law after a report about a child’s safety', `${PRESERVATION_YEARS} year from our report to the authorities, apart from your account.`],
                 ]}
               />
               <p>Expired data is cleared every few hours, so deletion can run a little late. Our hosting companies may keep their own logs and backups.</p>

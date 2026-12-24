@@ -56,7 +56,7 @@ async function closeTimedOutShares(db, cutoff: Date, now: Date): Promise<void> {
 // Deletes what people wrote in reports closed long enough ago: contact details
 // and free text. What stays is the ticket, the clip's id, the category, the
 // dates and the outcome. Child-safety reports being preserved wait until that
-// ends. TO BE CONFIRMED WITH THE LAWYER: the period.
+// ends. The period was confirmed with the lawyer on 24 Dec 2026.
 async function deleteOldReportDetails(db, now: Date): Promise<void> {
   const cutoff = new Date(now);
   cutoff.setUTCFullYear(cutoff.getUTCFullYear() - REPORT_DETAILS_YEARS);

@@ -180,13 +180,13 @@ export type ReportState = 'open' | 'taken_down' | 'kept' | 'closed'
 /**
  * How long a reported child-safety clip's files are kept after an admin reports
  * it to NCMEC: 18 U.S.C. 2258A(h), as amended by the REPORT Act of 2024, sets
- * one year. TO BE CONFIRMED WITH THE LAWYER.
+ * one year. Confirmed with the lawyer on 24 Dec 2026.
  */
 export const PRESERVATION_YEARS = 1
 
 /**
  * How long after a report is closed its contact details and free text are
- * deleted. TO BE CONFIRMED WITH THE LAWYER.
+ * deleted. Confirmed with the lawyer on 24 Dec 2026.
  */
 export const REPORT_DETAILS_YEARS = 1
 

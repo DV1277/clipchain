@@ -1,6 +1,6 @@
 # Child safety: what an admin does
 
-> **DRAFT. A lawyer has not reviewed this page. Do not rely on it until one has.** The legal points, the periods and the steps are all to be confirmed with the lawyer.
+> Confirmed with the lawyer on 24 December 2026: these steps, the one-year preservation and what it covers, and what the record keeps about the account.
 
 This page is for an admin who sees material that looks like the sexual abuse of a child. It may arrive as a report, or you may come across it in the held, sharing or report queues.
 
@@ -39,7 +39,7 @@ After **Reported to NCMEC**, for **1 year** (`PRESERVATION_YEARS` in `shared/wat
 
 The owner can still delete the clip or the account. What is listed above stays, apart from the account.
 
-18 U.S.C. 2258A(h), as amended by the REPORT Act of 2024, sets one year. **To be confirmed with the lawyer**, including what has to be kept and whether anything must be kept longer, for example after a request from law enforcement. The software has no way to extend the year: ask the owner before it ends.
+18 U.S.C. 2258A(h), as amended by the REPORT Act of 2024, sets one year, confirmed with the lawyer. If something has to be kept longer, for example after a request from law enforcement, the software has no way to extend the year: ask the owner before it ends.
 
 After the year, the files and the record are deleted by the retention job. The report's contact details and words are deleted one year after it was closed, or when the year of keeping ends if that is later. The ticket, the dates, the category, the outcome and the audit log stay.
 
@@ -53,9 +53,14 @@ After the year, the files and the record are deleted by the retention job. The r
 
 Do not answer them yourself and do not hand anything over. Pass every request from police, a court or any agency to the owner of Clipchain, who deals with it with the lawyer. Do not tell the person it concerns.
 
-## Open points for the lawyer
+## Confirmed with the lawyer (24 December 2026)
 
-- Whether registering with NCMEC as a provider is needed before the first report.
-- The preservation period and its scope, and what "secure" storage has to mean here.
-- Whether what the record holds about the account is right: too much or too little.
+- These steps.
+- Keeping the files and the record for one year from the report to NCMEC, apart from the account.
+- What the record keeps about the account: handle, email, name and wallet addresses.
+- Deleting a report's contact details and free text one year after it closes, while the audit log, with admins' notes and CyberTipline numbers, stays.
+
+## Still open
+
+- Whether Clipchain needs to register with NCMEC as a provider before its first report. Ask the owner before sending one.
 - Scanning: nothing in Clipchain looks for this material. See [SECURITY.md](SECURITY.md).
