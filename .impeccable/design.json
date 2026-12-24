@@ -1,0 +1,496 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T22:58:54Z",
+  "title": "Design System: Clipchain",
+  "extensions": {
+    "colorMeta": {
+      "void": {
+        "role": "neutral",
+        "displayName": "Void",
+        "canonical": "#030305",
+        "tonalRamp": [
+          "oklch(15.0% 0.008 284.8)",
+          "oklch(26.4% 0.008 284.8)",
+          "oklch(37.9% 0.008 284.8)",
+          "oklch(49.3% 0.008 284.8)",
+          "oklch(60.7% 0.008 284.8)",
+          "oklch(72.1% 0.008 284.8)",
+          "oklch(83.6% 0.008 284.8)",
+          "oklch(95.0% 0.008 284.8)"
+        ]
+      },
+      "tox": {
+        "role": "primary",
+        "displayName": "Toxic",
+        "canonical": "#14f195",
+        "tonalRamp": [
+          "oklch(15.0% 0.199 156.8)",
+          "oklch(26.4% 0.199 156.8)",
+          "oklch(37.9% 0.199 156.8)",
+          "oklch(49.3% 0.199 156.8)",
+          "oklch(60.7% 0.199 156.8)",
+          "oklch(72.1% 0.199 156.8)",
+          "oklch(83.6% 0.199 156.8)",
+          "oklch(95.0% 0.199 156.8)"
+        ]
+      },
+      "uv": {
+        "role": "secondary",
+        "displayName": "Ultraviolet",
+        "canonical": "#9945ff",
+        "tonalRamp": [
+          "oklch(15.0% 0.256 298.9)",
+          "oklch(26.4% 0.256 298.9)",
+          "oklch(37.9% 0.256 298.9)",
+          "oklch(49.3% 0.256 298.9)",
+          "oklch(60.7% 0.256 298.9)",
+          "oklch(72.1% 0.256 298.9)",
+          "oklch(83.6% 0.256 298.9)",
+          "oklch(95.0% 0.256 298.9)"
+        ]
+      },
+      "ice": {
+        "role": "neutral",
+        "displayName": "Ice",
+        "canonical": "#e9fff4",
+        "tonalRamp": [
+          "oklch(15.0% 0.027 164.4)",
+          "oklch(26.4% 0.027 164.4)",
+          "oklch(37.9% 0.027 164.4)",
+          "oklch(49.3% 0.027 164.4)",
+          "oklch(60.7% 0.027 164.4)",
+          "oklch(72.1% 0.027 164.4)",
+          "oklch(83.6% 0.027 164.4)",
+          "oklch(95.0% 0.027 164.4)"
+        ]
+      },
+      "ash": {
+        "role": "neutral",
+        "displayName": "Ash",
+        "canonical": "#a4afb0",
+        "tonalRamp": [
+          "oklch(15.0% 0.012 203.4)",
+          "oklch(26.4% 0.012 203.4)",
+          "oklch(37.9% 0.012 203.4)",
+          "oklch(49.3% 0.012 203.4)",
+          "oklch(60.7% 0.012 203.4)",
+          "oklch(72.1% 0.012 203.4)",
+          "oklch(83.6% 0.012 203.4)",
+          "oklch(95.0% 0.012 203.4)"
+        ]
+      },
+      "hot": {
+        "role": "tertiary",
+        "displayName": "Hot",
+        "canonical": "#ff3d81",
+        "tonalRamp": [
+          "oklch(15.0% 0.231 5.4)",
+          "oklch(26.4% 0.231 5.4)",
+          "oklch(37.9% 0.231 5.4)",
+          "oklch(49.3% 0.231 5.4)",
+          "oklch(60.7% 0.231 5.4)",
+          "oklch(72.1% 0.231 5.4)",
+          "oklch(83.6% 0.231 5.4)",
+          "oklch(95.0% 0.231 5.4)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0.0)",
+          "oklch(26.4% 0.000 0.0)",
+          "oklch(37.9% 0.000 0.0)",
+          "oklch(49.3% 0.000 0.0)",
+          "oklch(60.7% 0.000 0.0)",
+          "oklch(72.1% 0.000 0.0)",
+          "oklch(83.6% 0.000 0.0)",
+          "oklch(95.0% 0.000 0.0)"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Sheet",
+        "canonical": "#0e0e16",
+        "tonalRamp": [
+          "oklch(15.0% 0.017 284.5)",
+          "oklch(26.4% 0.017 284.5)",
+          "oklch(37.9% 0.017 284.5)",
+          "oklch(49.3% 0.017 284.5)",
+          "oklch(60.7% 0.017 284.5)",
+          "oklch(72.1% 0.017 284.5)",
+          "oklch(83.6% 0.017 284.5)",
+          "oklch(95.0% 0.017 284.5)"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "#12121c",
+        "tonalRamp": [
+          "oklch(15.0% 0.020 284.3)",
+          "oklch(26.4% 0.020 284.3)",
+          "oklch(37.9% 0.020 284.3)",
+          "oklch(49.3% 0.020 284.3)",
+          "oklch(60.7% 0.020 284.3)",
+          "oklch(72.1% 0.020 284.3)",
+          "oklch(83.6% 0.020 284.3)",
+          "oklch(95.0% 0.020 284.3)"
+        ]
+      },
+      "quiet": {
+        "role": "neutral",
+        "displayName": "Quiet",
+        "canonical": "#1a1a24",
+        "tonalRamp": [
+          "oklch(15.0% 0.019 284.7)",
+          "oklch(26.4% 0.019 284.7)",
+          "oklch(37.9% 0.019 284.7)",
+          "oklch(49.3% 0.019 284.7)",
+          "oklch(60.7% 0.019 284.7)",
+          "oklch(72.1% 0.019 284.7)",
+          "oklch(83.6% 0.019 284.7)",
+          "oklch(95.0% 0.019 284.7)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#2a2a36",
+        "tonalRamp": [
+          "oklch(15.0% 0.022 285.0)",
+          "oklch(26.4% 0.022 285.0)",
+          "oklch(37.9% 0.022 285.0)",
+          "oklch(49.3% 0.022 285.0)",
+          "oklch(60.7% 0.022 285.0)",
+          "oklch(72.1% 0.022 285.0)",
+          "oklch(83.6% 0.022 285.0)",
+          "oklch(95.0% 0.022 285.0)"
+        ]
+      },
+      "stroke": {
+        "role": "neutral",
+        "displayName": "Stroke",
+        "canonical": "#3a3a4a",
+        "tonalRamp": [
+          "oklch(15.0% 0.028 284.9)",
+          "oklch(26.4% 0.028 284.9)",
+          "oklch(37.9% 0.028 284.9)",
+          "oklch(49.3% 0.028 284.9)",
+          "oklch(60.7% 0.028 284.9)",
+          "oklch(72.1% 0.028 284.9)",
+          "oklch(83.6% 0.028 284.9)",
+          "oklch(95.0% 0.028 284.9)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#8d9698",
+        "tonalRamp": [
+          "oklch(15.0% 0.011 212.5)",
+          "oklch(26.4% 0.011 212.5)",
+          "oklch(37.9% 0.011 212.5)",
+          "oklch(49.3% 0.011 212.5)",
+          "oklch(60.7% 0.011 212.5)",
+          "oklch(72.1% 0.011 212.5)",
+          "oklch(83.6% 0.011 212.5)",
+          "oklch(95.0% 0.011 212.5)"
+        ]
+      },
+      "level-common": {
+        "role": "neutral",
+        "displayName": "Common ground",
+        "canonical": "#23232d",
+        "tonalRamp": [
+          "oklch(15.0% 0.019 285.0)",
+          "oklch(26.4% 0.019 285.0)",
+          "oklch(37.9% 0.019 285.0)",
+          "oklch(49.3% 0.019 285.0)",
+          "oklch(60.7% 0.019 285.0)",
+          "oklch(72.1% 0.019 285.0)",
+          "oklch(83.6% 0.019 285.0)",
+          "oklch(95.0% 0.019 285.0)"
+        ]
+      },
+      "level-uncommon": {
+        "role": "secondary",
+        "displayName": "Uncommon ground",
+        "canonical": "#3a2a63",
+        "tonalRamp": [
+          "oklch(15.0% 0.097 293.4)",
+          "oklch(26.4% 0.097 293.4)",
+          "oklch(37.9% 0.097 293.4)",
+          "oklch(49.3% 0.097 293.4)",
+          "oklch(60.7% 0.097 293.4)",
+          "oklch(72.1% 0.097 293.4)",
+          "oklch(83.6% 0.097 293.4)",
+          "oklch(95.0% 0.097 293.4)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "score": {
+        "displayName": "Score",
+        "purpose": "The number on a verdict."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing section headings."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page headings in the app and on reading pages."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Clip titles, sheet questions, small section heads."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All running text."
+      },
+      "secondary": {
+        "displayName": "Secondary",
+        "purpose": "Hints, metadata, notes."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, in capitals."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Hashes, amounts, stages, footer."
+      }
+    },
+    "shadows": [
+      {
+        "name": "inset-stroke",
+        "value": "inset 0 0 0 2px #3a3a4a",
+        "purpose": "Border on cut shapes. Turns Toxic or Hot with state."
+      },
+      {
+        "name": "type-halo",
+        "value": "0 0 18px #000, 0 0 4px #000",
+        "purpose": "Text shadow for words over the 3D scene."
+      },
+      {
+        "name": "toast-lift",
+        "value": "0 12px 32px rgb(0 0 0 / 0.6), 0 0 0 1px #34343f",
+        "purpose": "The update notice only."
+      },
+      {
+        "name": "device-drop",
+        "value": "0 30px 50px -18px rgb(3 3 5 / 0.65)",
+        "purpose": "Phone frames on the landing page only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-snap",
+        "value": "cubic-bezier(0.16,1,0.3,1)",
+        "purpose": "Default curve for presses, fills, reveals."
+      },
+      {
+        "name": "ease-drawer",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Sheets."
+      },
+      {
+        "name": "press",
+        "value": "140ms",
+        "purpose": "Button press to 0.96."
+      },
+      {
+        "name": "liquid-fill",
+        "value": "520ms",
+        "purpose": "Button hover fill."
+      },
+      {
+        "name": "scramble",
+        "value": "380ms",
+        "purpose": "Button label decode."
+      },
+      {
+        "name": "slam",
+        "value": "520ms",
+        "purpose": "Verdict score arrival."
+      },
+      {
+        "name": "hold",
+        "value": "800ms",
+        "purpose": "Press and hold to confirm."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-max",
+        "value": "760px"
+      },
+      {
+        "name": "narrow-max",
+        "value": "560px"
+      },
+      {
+        "name": "two-column-min",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Main button",
+      "kind": "button",
+      "description": "The one thing to do next. Liquid rises on hover.",
+      "html": "<button class=\"ds-main\"><span>Drop a clip</span></button>",
+      "css": ".ds-main{all:unset;box-sizing:border-box;display:inline-flex;cursor:pointer;transition:transform 140ms cubic-bezier(0.16,1,0.3,1);}.ds-main span{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:0 30px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);font:700 17px/1 'Chakra Petch',system-ui,sans-serif;letter-spacing:0.05em;text-transform:uppercase;background:var(--color-tox,#14f195);color:var(--color-void,#030305);}.ds-main span::before{content:\"\";position:absolute;z-index:-1;left:-10%;width:120%;height:220%;top:110%;background:var(--color-ice,#e9fff4);border-radius:42% 38% 0 0;transition:top 520ms cubic-bezier(0.16,1,0.3,1);}.ds-main:hover span::before{top:-30%;}.ds-main:active{transform:scale(0.96);}.ds-main:focus-visible{outline:2px solid var(--color-tox,#14f195);outline-offset:4px;}@media (prefers-reduced-motion:reduce){.ds-main,.ds-main span::before{transition:none;}}",
+      "refersTo": "button-main"
+    },
+    {
+      "name": "Second button",
+      "kind": "button",
+      "description": "Outlined in Toxic. Also the action on every level flood.",
+      "html": "<button class=\"ds-second\"><span>See the chain</span></button>",
+      "css": ".ds-second{all:unset;box-sizing:border-box;display:inline-flex;cursor:pointer;transition:transform 140ms cubic-bezier(0.16,1,0.3,1);}.ds-second span{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:0 30px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);font:700 17px/1 'Chakra Petch',system-ui,sans-serif;letter-spacing:0.05em;text-transform:uppercase;background:var(--color-void,#030305);color:var(--color-tox,#14f195);box-shadow:inset 0 0 0 2px var(--color-tox,#14f195);}.ds-second span::before{content:\"\";position:absolute;z-index:-1;left:-10%;width:120%;height:220%;top:110%;background:var(--color-tox,#14f195);border-radius:42% 38% 0 0;transition:top 520ms cubic-bezier(0.16,1,0.3,1);}.ds-second:hover span::before{top:-30%;}.ds-second:hover span{color:var(--color-void,#030305);}.ds-second:active{transform:scale(0.96);}.ds-second:focus-visible{outline:2px solid var(--color-tox,#14f195);outline-offset:4px;}@media (prefers-reduced-motion:reduce){.ds-second,.ds-second span::before{transition:none;}}",
+      "refersTo": "button-second"
+    },
+    {
+      "name": "Hold button",
+      "kind": "button",
+      "description": "For the step that sends money. Fills while held, for 800ms.",
+      "html": "<button class=\"ds-hold\"><span>Hold to claim</span></button>",
+      "css": ".ds-hold{all:unset;box-sizing:border-box;display:inline-flex;cursor:pointer;}.ds-hold span{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:0 30px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);background:var(--color-tox,#14f195);color:var(--color-void,#030305);font:700 17px/1 'Chakra Petch',system-ui,sans-serif;letter-spacing:0.05em;text-transform:uppercase;}.ds-hold span::before{content:\"\";position:absolute;z-index:-1;left:0;right:0;height:140%;top:110%;background:var(--color-ice,#e9fff4);}.ds-hold:active span::before{top:-30%;transition:top 800ms linear;}.ds-hold:focus-visible{outline:2px solid var(--color-tox,#14f195);outline-offset:4px;}"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "description": "Label above, hint below. Toxic outline on focus.",
+      "html": "<label class=\"ds-field\">Title<input placeholder=\"A short name\"><small>Change it if you like.</small></label>",
+      "css": ".ds-field{display:grid;gap:8px;font:600 15px 'Chakra Petch',system-ui,sans-serif;color:var(--color-ice,#e9fff4);}.ds-field input{box-sizing:border-box;min-height:52px;padding:0 16px;border:0;border-radius:0;font:500 17px 'Chakra Petch',system-ui,sans-serif;color:var(--color-ice,#e9fff4);background:#0e0e16;box-shadow:inset 0 0 0 2px #3a3a4a;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);outline:none;}.ds-field input:focus{box-shadow:inset 0 0 0 2px var(--color-tox,#14f195);}.ds-field small{font-size:14px;font-weight:500;color:var(--color-ash,#a4afb0);}",
+      "refersTo": "text-field"
+    },
+    {
+      "name": "Tick box",
+      "kind": "input",
+      "description": "24px with a cut corner. The whole row is tappable.",
+      "html": "<label class=\"ds-tick\"><input type=\"checkbox\"><span>I filmed this.</span></label>",
+      "css": ".ds-tick{display:flex;gap:12px;align-items:flex-start;cursor:pointer;font:500 15px/1.4 'Chakra Petch',system-ui,sans-serif;color:var(--color-ice,#e9fff4);}.ds-tick input{appearance:none;flex:none;width:24px;height:24px;margin:0;background:transparent;box-shadow:inset 0 0 0 2px var(--color-ash,#a4afb0);clip-path:polygon(6px 0,100% 0,100% 18px,18px 100%,0 100%,0 6px);cursor:pointer;}.ds-tick input:checked{background:var(--color-tox,#14f195);box-shadow:none;}.ds-tick input:focus-visible{outline:2px solid var(--color-tox,#14f195);outline-offset:3px;clip-path:none;}",
+      "refersTo": "tick-box"
+    },
+    {
+      "name": "Filter chips",
+      "kind": "chip",
+      "description": "Selected is Ice with Void text.",
+      "html": "<div class=\"ds-chips\"><button aria-pressed=\"true\">All</button><button aria-pressed=\"false\">Paid</button></div>",
+      "css": ".ds-chips{display:flex;gap:4px;}.ds-chips button{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:0 18px;font:700 15px 'Chakra Petch',system-ui,sans-serif;letter-spacing:0.05em;text-transform:uppercase;color:var(--color-ash,#a4afb0);background:#12121c;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);}.ds-chips button[aria-pressed=\"true\"]{color:var(--color-void,#030305);background:var(--color-ice,#e9fff4);}.ds-chips button:focus-visible{outline:2px solid var(--color-tox,#14f195);outline-offset:-4px;}",
+      "refersTo": "filter-chip"
+    },
+    {
+      "name": "Tier card",
+      "kind": "card",
+      "description": "A level as a foil card. Shown here for Extreme.",
+      "html": "<article class=\"ds-card\"><h3>Extreme</h3><b>8.5+</b><p>A bridge coming down.</p></article>",
+      "css": ".ds-card{display:flex;flex-direction:column;width:220px;aspect-ratio:5/7.6;box-sizing:border-box;padding:30px 22px 24px;background:var(--color-tox,#14f195);color:var(--color-void,#030305);clip-path:polygon(26px 0,100% 0,100% calc(100% - 26px),calc(100% - 26px) 100%,0 100%,0 26px);}.ds-card h3{margin:0;font:400 20px/1.06 'Stalinist One',Impact,sans-serif;text-transform:uppercase;}.ds-card b{margin-top:auto;font:400 42px/1 'Stalinist One',Impact,sans-serif;letter-spacing:-0.06em;}.ds-card p{margin:10px 0 0;font:600 16px/1.35 'Chakra Petch',system-ui,sans-serif;}"
+    },
+    {
+      "name": "Level badge",
+      "kind": "chip",
+      "description": "The score on a block, in its level colour.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-u\">5.8</span><span class=\"ds-r\">7.4</span><span class=\"ds-e\">8.9</span></div>",
+      "css": ".ds-badges{display:flex;gap:8px;}.ds-badges span{padding:8px 12px 6px;font:400 26px/1 'Stalinist One',Impact,sans-serif;letter-spacing:-0.04em;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);}.ds-u{background:#3a2a63;color:var(--color-ice,#e9fff4);}.ds-r{background:var(--color-uv,#9945ff);color:#fff;}.ds-e{background:var(--color-tox,#14f195);color:var(--color-void,#030305);}"
+    },
+    {
+      "name": "Phone tab bar",
+      "kind": "nav",
+      "description": "Fixed at the bottom on phones. Current page in Toxic.",
+      "html": "<nav class=\"ds-tabs\"><a href=\"#\" aria-current=\"page\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" aria-hidden=\"true\"><rect x=\"3\" y=\"6\" width=\"12\" height=\"12\"/><path d=\"M15 10l6-3v10l-6-3\"/></svg>Feed</a><a href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" aria-hidden=\"true\"><path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9\"/></svg>Chain</a></nav>",
+      "css": ".ds-tabs{display:flex;height:64px;width:320px;background:#0a0a10;box-shadow:inset 0 1px 0 #2a2a36;}.ds-tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 14px 'Chakra Petch',system-ui,sans-serif;color:var(--color-ash,#a4afb0);text-decoration:none;}.ds-tabs a[aria-current]{color:var(--color-tox,#14f195);}.ds-tabs a:hover{color:var(--color-ice,#e9fff4);}.ds-tabs a:focus-visible{outline:2px solid var(--color-tox,#14f195);outline-offset:-4px;}"
+    },
+    {
+      "name": "Display heading with glitch",
+      "kind": "custom",
+      "description": "Wide capitals with torn Toxic and Hot copies.",
+      "html": "<h2 class=\"ds-glitch\" data-text=\"How rare\">How rare</h2>",
+      "css": ".ds-glitch{position:relative;display:inline-block;margin:0;font:400 36px/1.04 'Stalinist One',Impact,sans-serif;letter-spacing:-0.02em;text-transform:uppercase;color:var(--color-ice,#e9fff4);}.ds-glitch::before,.ds-glitch::after{content:attr(data-text);position:absolute;inset:0;opacity:0;}.ds-glitch:hover::before{opacity:1;color:var(--color-tox,#14f195);transform:translate(-7px,2px);clip-path:inset(12% 0 58% 0);}.ds-glitch:hover::after{opacity:1;color:var(--color-hot,#ff3d81);transform:translate(8px,-2px);clip-path:inset(58% 0 14% 0);}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Hungry Machine",
+    "overview": "A clip goes into a machine that eats it, searches it and spits out a number. The page is near black. Black liquid reaches for the clip, green characters rain over it, chrome links hold the chain together, and the score slams in huge. The green and the purple are Solana's own colours.\n\nThe shows surround the task. They never sit on top of it. The button, the amount and the instruction are always readable. Money, consent and settings are calm: mostly type, colour and cut corners.",
+    "keyCharacteristics": [
+      "One dark theme. Void behind everything.",
+      "Toxic green for the main action, live data and money. Ultraviolet for the second voice.",
+      "Wide all-capitals display type, used for very few words.",
+      "Cut corners at top left and bottom right.",
+      "Flat surfaces. Depth comes from tone, floods of colour and real 3D.",
+      "Real data inside the spectacle: hashes, scores and payments.",
+      "Every effect has a still version, and nothing depends on WebGL."
+    ],
+    "rules": [
+      {
+        "name": "The Void On Toxic Rule",
+        "body": "Anything written on Toxic is Void.",
+        "section": "colors"
+      },
+      {
+        "name": "The White On Violet Rule",
+        "body": "Small text on Ultraviolet is White, not Ice. Ice on that purple is about 4.3:1, which is too little. Large display type on it is Void.",
+        "section": "colors"
+      },
+      {
+        "name": "The Chrome Reflects The Brand Rule",
+        "body": "Chrome is not a flat colour. It is a real metal material that reflects white, Toxic, Ultraviolet and a little Hot.",
+        "section": "colors"
+      },
+      {
+        "name": "The Few Words Rule",
+        "body": "Display type is for headings, scores and levels. Instructions are always in Chakra Petch.",
+        "section": "typography"
+      },
+      {
+        "name": "The Longest Word Rule",
+        "body": "A level or verdict line is sized from its own column and its longest word, so it never runs under the clip.",
+        "section": "typography"
+      },
+      {
+        "name": "The Readable Floor Rule",
+        "body": "Text is 14px or more and inputs are 16px or more.",
+        "section": "typography"
+      },
+      {
+        "name": "The Measured Things Are Mono Rule",
+        "body": "If the machine measured it, set it in Kode Mono.",
+        "section": "typography"
+      },
+      {
+        "name": "The Uncut Focus Rule",
+        "body": "A cut corner clips an outline. So the cut goes on a child face and the ring stays on the parent, or the ring is drawn inside with a negative offset.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** keep loud outside and plain inside. Put the spectacle around the task.",
+      "**Do** make the next step a Toxic button. On a level flood, use the Void button with the Toxic outline.",
+      "**Do** write Void on Toxic, and White for small text on Ultraviolet.",
+      "**Do** cut top left and bottom right: 14px for controls, 26px for large faces.",
+      "**Do** draw borders as inset strokes on cut shapes, and keep the focus ring unclipped.",
+      "**Do** put real hashes, scores and payments into the effects.",
+      "**Do** give every effect a text twin, a still version and a flat fallback.",
+      "**Do** say \"test SOL\" beside an amount, and that it has no cash value where money is decided.",
+      "**Do** show errors with words and a bold Phosphor warning icon, not colour alone.",
+      "**Do** put a dark layer behind words that sit over video, rain or 3D."
+    ],
+    "donts": [
+      "**Don't** set instructions or sentences in Stalinist One.",
+      "**Don't** add an effect with no job in the story, or a faint half version of one.",
+      "**Don't** put goo, rain or glitch on sign-in, claim, settings or admin screens. The consent step keeps only a thin goo rim around the clip.",
+      "**Don't** lift cards or buttons with outer shadows. Use tone and floods.",
+      "**Don't** round buttons, cards, fields or images outside Admin.",
+      "**Don't** use Hot for anything except trouble, destruction and the glitch edge.",
+      "**Don't** show a level by colour alone.",
+      "**Don't** let anything flash more than three times a second.",
+      "**Don't** start sound without a tap."
+    ]
+  }
+}
