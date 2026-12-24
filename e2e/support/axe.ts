@@ -38,5 +38,20 @@ export async function checkAxe(page: Page, info: TestInfo, screen: string, { ski
   }))
   await info.attach(`axe ${screen}`, { body: JSON.stringify(found, null, 2), contentType: 'application/json' })
   for (const v of found) console.log(`[axe] ${screen} | ${v.impact} ${v.rule} x${v.count} | ${v.help} | ${v.where[0]}`)
+  // When axe finds no main heading, say what the page held at that moment: a
+  // heading can be present but hidden by a dialog, or the screen can have moved on.
+  if (found.some((v) => v.rule === 'page-has-heading-one')) {
+    const state = await page.evaluate(() => ({
+      url: location.pathname + location.search,
+      h1: [...document.querySelectorAll('h1')].map((h) => ({
+        text: (h.textContent ?? '').trim().slice(0, 40),
+        hiddenBy: h.closest('[aria-hidden="true"], [inert]')?.outerHTML.slice(0, 120) ?? null,
+        display: getComputedStyle(h).display,
+        visibility: getComputedStyle(h).visibility,
+      })),
+      dialogs: [...document.querySelectorAll('[role="dialog"], dialog[open]')].map((d) => d.getAttribute('aria-label') ?? d.textContent?.trim().slice(0, 40)),
+    }))
+    console.log(`[axe] ${screen} | page state: ${JSON.stringify(state)}`)
+  }
   expect.soft(found.map((v) => `${v.rule} x${v.count}`), `axe violations on ${screen}`).toEqual([])
 }

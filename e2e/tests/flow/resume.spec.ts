@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { devices, type Page, type Route } from '@playwright/test'
-import { openScore, pickAndOpenTrim, tickAndFeed, verdict, waitForVerdict } from '../../support/app.ts'
+import { openScore, pick, tickAndFeed, verdict, waitForVerdict } from '../../support/app.ts'
 import { API, STATE, WEB } from '../../support/env.ts'
 import { expect, prepare, test as base } from '../../support/fixtures.ts'
 import { makeLargeVideo } from '../../support/video.ts'
@@ -30,7 +30,10 @@ const partNumber = (route: Route) => Number(new URL(route.request().url()).pathn
 
 async function startUpload(page: Page) {
   await openScore(page)
-  await pickAndOpenTrim(page, makeLargeVideo())
+  // A browser that cannot play the file (WebKit on Linux, for this one) skips
+  // the trim screen and says the machine will check it. Both lead to Feed it.
+  await pick(page, makeLargeVideo())
+  await expect(page.getByRole('heading', { name: /Pick the moment|Got it/ })).toBeVisible()
   await tickAndFeed(page)
 }
 
