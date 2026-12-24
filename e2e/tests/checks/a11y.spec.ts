@@ -76,7 +76,9 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Pick a different clip' }).click()
       await pickAndOpenTrim(page, makeVideo({ want: 'rare', name: 'axe-rare' }))
       await tickAndFeed(page)
-      await expect(page.locator('.chew')).toBeVisible()
+      // Checked once the upload is done: the heading changes from Swallowing to
+      // Chewing, and a check that straddles the change sees no heading at all.
+      await expect(page.locator('.chew__title')).toHaveText('Chewing')
       await at('score: chewing')
       await waitForVerdict(page)
       await at('score: verdict')

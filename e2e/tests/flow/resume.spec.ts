@@ -51,6 +51,32 @@ test('kill the page mid-upload, reopen /score, Resume, and it finishes', async (
   await startUpload(page)
   await expect(page.locator('.chew__line')).toContainText(/Uploading [\d.]+ of [\d.]+ MB/)
   expect((await first).ok()).toBe(true)
+  // The page saves each finished piece to IndexedDB a moment after its reply.
+  // Close it only once that is done (WebKit on Linux can take a while).
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const open = indexedDB.open('clipchain')
+        open.onerror = () => resolve(false)
+        open.onsuccess = () => {
+          const db = open.result
+          try {
+            const read = db.transaction('upload').objectStore('upload').get('queue')
+            read.onsuccess = () => {
+              db.close()
+              resolve((read.result?.state?.job?.done?.length ?? 0) > 0)
+            }
+            read.onerror = () => {
+              db.close()
+              resolve(false)
+            }
+          } catch {
+            db.close()
+            resolve(false)
+          }
+        }
+      }),
+  )
   await page.close()
 
   held = false
