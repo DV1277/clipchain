@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Keypair, PublicKey, SystemProgram } from '@solana/web3.js';
+import type { Connection } from '@solana/web3.js';
 import idl from '../src/payout/idl.json' with { type: 'json' };
 import { createProgramDriver, programClient } from '../src/payout/program.ts';
 
@@ -14,16 +15,18 @@ test('pay_bounty is built with the accounts in IDL order and carries no amount',
   const claim = client.claimAddress(clipHash);
   const ix = client.instruction('pay_bounty', { clip_hash: [...clipHash], score_x10: 90 }, { oracle, claim, recipient });
 
+  // Key, signs, writable.
+  const accounts: [PublicKey, boolean, boolean][] = [
+    [oracle, true, true],
+    [client.configAddress, false, true],
+    [client.vaultAddress, false, true],
+    [claim, false, true],
+    [recipient, false, true],
+    [SystemProgram.programId, false, false],
+  ];
   assert.deepEqual(
     ix.keys.map((k) => [k.pubkey.toBase58(), k.isSigner, k.isWritable]),
-    [
-      [oracle, true, true],
-      [client.configAddress, false, true],
-      [client.vaultAddress, false, true],
-      [claim, false, true],
-      [recipient, false, true],
-      [SystemProgram.programId, false, false],
-    ].map(([key, ...flags]) => [key.toBase58(), ...flags]),
+    accounts.map(([key, ...flags]) => [key.toBase58(), ...flags]),
   );
   // 8-byte discriminator, 32-byte hash, 1-byte score. Nothing else.
   assert.equal(ix.data.length, 41);
@@ -32,7 +35,7 @@ test('pay_bounty is built with the accounts in IDL order and carries no amount',
 });
 
 test('the driver reports the vault as its address', () => {
-  const driver = createProgramDriver({ connection: {}, oracle: Keypair.generate(), programId });
+  const driver = createProgramDriver({ connection: {} as Connection, oracle: Keypair.generate(), programId });
   assert.equal(driver.mode, 'program');
   assert.equal(driver.address(), programClient(programId).vaultAddress.toBase58());
 });
@@ -43,7 +46,7 @@ function statusWith({ statuses, blockHeight = 0, absoluteSlot = 500, contextSlot
   const connection = {
     getSignatureStatuses: async () => ({ context: { slot: contextSlot }, value: [queue.shift() ?? null] }),
     getEpochInfo: async () => ({ blockHeight, absoluteSlot }),
-  };
+  } as unknown as Connection;
   const driver = createProgramDriver({ connection, oracle: Keypair.generate(), programId });
   return driver.status({ signature: 'sig', lastValidBlockHeight: 100 });
 }

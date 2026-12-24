@@ -91,6 +91,161 @@ test('keep brings it back, even after the original is gone; take down is for goo
   assert.equal(code(await h.ask(owner.client, id).expect(409)), 'not_shareable');
 });
 
+test('a clip a person has kept is not hidden again by the same kind of urgent report', async (t) => {
+  const h = await watchHarness(t);
+  const [owner, boss] = [await h.person(), await h.admin()];
+  const { id, row } = await h.share(owner, boss);
+  const report = async (reason: string) => (await h.report({ clip: row.public_id, reason }).expect(201)).body;
+  const decide = async (ticket: string, action: string) => {
+    await boss.client.post(`/api/admin/reports/${ticket}`).send({ action, note: 'It is a comet.' }).expect(200);
+    await h.idle();
+  };
+  const seen = async () => [
+    (await h.feed()).items.length,
+    (await h.api().get(`/api/clips/${id}`)).status,
+    fs.existsSync(h.publicFile(row.video_key)),
+  ];
+  const SHOWN = [1, 200, true];
+  const HIDDEN = [0, 404, false];
+
+  const first = await report('intimate_image');
+  assert.equal(first.hidClip, true);
+  assert.deepEqual(await seen(), HIDDEN);
+  await decide(first.ticket, 'keep');
+  assert.deepEqual(await seen(), SHOWN, 'it comes back when a person keeps it');
+
+  const again = await report('intimate_image');
+  assert.equal(again.hidClip, false);
+  assert.equal(hoursBetween(again.createdAt, again.dueAt), 48, 'still a ticket with its deadline');
+  await h.services().pipeline.sweep();
+  await h.idle();
+  assert.deepEqual(await seen(), SHOWN);
+  assert.equal((await owner.client.get(`/api/clips/${id}/share`).expect(200)).body.share.state, 'live');
+  await h.report({ clip: id, reason: 'other' }).expect(201);
+  const queue = (await boss.client.get('/api/admin/reports').expect(200)).body.reports;
+  assert.deepEqual([queue[0].ticket, queue[0].hidClip], [again.ticket, false], 'still at the top of the queue');
+  assert.equal((await boss.client.get('/api/admin/queues').expect(200)).body.urgentReports, 1);
+
+  // Another reason is something the person has not looked for.
+  const other = await report('child_safety');
+  assert.equal(other.hidClip, true);
+  assert.deepEqual(await seen(), HIDDEN);
+  // The open report that hid nothing does not keep the clip hidden either.
+  await decide(other.ticket, 'keep');
+  assert.deepEqual(await seen(), SHOWN);
+
+  // A person's later decision still counts.
+  await decide(again.ticket, 'take_down');
+  assert.deepEqual(await seen(), HIDDEN);
+});
+
+test('a child-safety report hides the clip and its result page every time, kept before or not', async (t) => {
+  const h = await watchHarness(t);
+  const [owner, boss] = [await h.person(), await h.admin()];
+  const { id, row } = await h.share(owner, boss);
+  const report = async () => (await h.report({ clip: id, reason: 'child_safety' }).expect(201)).body;
+  const keep = async (ticket: string) => {
+    await boss.client.post(`/api/admin/reports/${ticket}`).send({ action: 'keep', note: 'It is a comet.' }).expect(200);
+    await h.idle();
+  };
+
+  for (let round = 1; round <= 3; round++) {
+    const sent = await report();
+    assert.equal(sent.hidClip, true, `round ${round}`);
+    assert.deepEqual((await h.feed()).items, []);
+    await h.api().get(`/api/clips/${id}`).expect(404);
+    assert.equal(fs.existsSync(h.publicFile(row.video_key)), false);
+    await keep(sent.ticket);
+    assert.equal((await h.feed()).items.length, 1);
+    await h.api().get(`/api/clips/${id}`).expect(200);
+  }
+});
+
+test('only keeping protects a clip: closing a report, or keeping it against a complaint of another kind, does not', async (t) => {
+  const h = await watchHarness(t);
+  const [owner, boss] = [await h.person(), await h.admin()];
+  const { id } = await h.share(owner, boss);
+  const report = async (reason: string) => (await h.report({ clip: id, reason }).expect(201)).body;
+  const decide = async (ticket: string, action: string) => {
+    await boss.client.post(`/api/admin/reports/${ticket}`).send({ action, note: 'Fine.' }).expect(200);
+    await h.idle();
+  };
+
+  await decide((await report('copyright')).ticket, 'keep');
+  const first = await report('intimate_image');
+  assert.equal(first.hidClip, true);
+  await decide(first.ticket, 'close');
+  assert.equal((await h.feed()).items.length, 1);
+  assert.equal((await report('intimate_image')).hidClip, true);
+  assert.deepEqual((await h.feed()).items, []);
+});
+
+test('an urgent report hides the result page from everyone but the owner, until a person keeps or closes it', async (t) => {
+  const h = await watchHarness(t);
+  const [owner, other, boss] = [await h.person(), await h.person(), await h.admin()];
+  // Never shared: the page is hidden all the same.
+  const { id } = await h.clip(owner.userId);
+  const page = () => h.api().get(`/api/clips/${id}`);
+  const report = async (reason: string) => (await h.report({ clip: id, reason }).expect(201)).body.ticket;
+  const decide = (ticket: string, action: string) => boss.client.post(`/api/admin/reports/${ticket}`).send({ action, note: 'Fine.' }).expect(200);
+  const score = async () => (await page().expect(200)).body.score;
+
+  const before = await score();
+  await report('copyright');
+  assert.equal(await score(), before, 'other reports hide nothing');
+
+  const first = await report('intimate_image');
+  const second = await report('child_safety');
+  for (const client of [h.browser(), other.client, boss.client]) {
+    const res = await client.get(`/api/clips/${id}`).expect(404);
+    assert.equal(code(res), 'not_found');
+    assert.doesNotMatch(JSON.stringify(res.body), /score|title|receipt/);
+  }
+  const mine = (await owner.client.get(`/api/clips/${id}`).expect(200)).body;
+  assert.deepEqual([mine.score, mine.hiddenFromOthers], [before, true]);
+
+  await decide(first, 'keep');
+  await page().expect(404);
+  await decide(second, 'close');
+  assert.equal(await score(), before, 'the page comes back');
+  assert.equal((await owner.client.get(`/api/clips/${id}`).expect(200)).body.hiddenFromOthers, undefined);
+});
+
+test('a clip taken down for any reason has its result page hidden from everyone but the owner', async (t) => {
+  const h = await watchHarness(t);
+  const [owner, other, boss] = [await h.person(), await h.person(), await h.admin()];
+  const report = async (id: string, reason: string) => (await h.report({ clip: id, reason }).expect(201)).body.ticket;
+  const takeDown = (ticket: string) => boss.client.post(`/api/admin/reports/${ticket}`).send({ action: 'take_down' }).expect(200);
+
+  for (const reason of ['intimate_image', 'child_safety', 'copyright', 'privacy', 'violence_danger', 'other']) {
+    const { id } = await h.clip(owner.userId);
+    const ticket = await report(id, reason);
+    // Only the urgent ones hide before a person has decided.
+    await h.api().get(`/api/clips/${id}`).expect(['intimate_image', 'child_safety'].includes(reason) ? 404 : 200);
+    await takeDown(ticket);
+    for (const client of [h.browser(), other.client, boss.client]) {
+      assert.equal(code(await client.get(`/api/clips/${id}`).expect(404)), 'not_found', reason);
+    }
+    const mine = (await owner.client.get(`/api/clips/${id}`).expect(200)).body;
+    assert.deepEqual([mine.score, mine.hiddenFromOthers], [8, true], reason);
+    // A later report that is kept or closed does not bring it back.
+    const later = await report(id, 'other');
+    await boss.client.post(`/api/admin/reports/${later}`).send({ action: 'close' }).expect(200);
+    await h.api().get(`/api/clips/${id}`).expect(404);
+  }
+});
+
+test('a report that is kept or closed without a take down leaves the page up', async (t) => {
+  const h = await watchHarness(t);
+  const boss = await h.admin();
+  const { id } = await h.liveRow({});
+  for (const [reason, action] of [['copyright', 'keep'], ['privacy', 'close']]) {
+    const ticket = (await h.report({ clip: id, reason }).expect(201)).body.ticket;
+    await boss.client.post(`/api/admin/reports/${ticket}`).send({ action, note: 'Fine.' }).expect(200);
+    await h.api().get(`/api/clips/${id}`).expect(200);
+  }
+});
+
 test('the queues: counts, urgent reports first with the time left', async (t) => {
   const h = await watchHarness(t);
   const boss = await h.admin();

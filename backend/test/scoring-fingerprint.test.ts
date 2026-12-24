@@ -4,11 +4,14 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import ffmpegPath from 'ffmpeg-static';
+import ffmpegStatic from 'ffmpeg-static';
 import { probe, sha256File, frameHashes, similarity, NEAR_DUPLICATE_THRESHOLD } from '../src/scoring/fingerprint.ts';
 import { makeProxy, proxySize, isReadyCopy } from '../src/scoring/proxy.ts';
 import { ffmpeg } from '../src/scoring/media.ts';
 import { analyzeClip } from '../src/scoring/index.ts';
+
+// The types describe the module, but the default export is the path.
+const ffmpegPath = ffmpegStatic as unknown as string;
 
 let dir;
 const file = (name) => path.join(dir, name);

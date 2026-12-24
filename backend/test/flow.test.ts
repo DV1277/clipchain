@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { createHash } from 'crypto';
 import { sourceKey } from '../src/clips/source.ts';
-import { createHarness, newWallet, readSpec, unique } from './helpers/app.ts';
+import { createHarness, newWallet, readSpec, unique, stubLogger } from './helpers/app.ts';
 import { createApp } from '../src/app.ts';
 import { fuse } from '../src/scoring/fuse.ts';
 import { createPipeline, keptPart, modelTitle } from '../src/clips/pipeline.ts';
@@ -413,7 +413,7 @@ test('hourly limits are counted in the database, across servers and restarts', a
   const h = await withApp(t, { rateLimits: true });
   const second = createApp({
     config: h.config, db: h.db, storage: h.storage, analyzer: h.analyzer, payoutDriver: h.driver,
-    clock: h.clock, pipelineOptions: { work: false }, logger: { error() {} },
+    clock: h.clock, pipelineOptions: { work: false }, logger: stubLogger(),
   });
   const from = (app, ip = '203.0.113.9') => request(app).post('/api/feedback').set('X-Forwarded-For', `${ip}, 172.64.0.1`).send({});
   for (let i = 0; i < 20; i++) await from(i % 2 ? h.app : second).expect(400);

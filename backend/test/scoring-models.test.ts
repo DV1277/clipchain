@@ -7,6 +7,7 @@ import * as gemini from '../src/scoring/gemini.ts';
 import * as twelvelabs from '../src/scoring/twelvelabs.ts';
 import { analyzeClip } from '../src/scoring/index.ts';
 import config from '../src/config.ts';
+import type { AddressInfo } from 'node:net';
 
 const good = {
   evidence: ['A funnel touches the ground', 'Debris circles its base'], description: 'A tornado crosses a field.', event_type: 'Tornado',
@@ -70,9 +71,9 @@ async function withServer(replies, run) {
     res.writeHead(reply[0], reply[2]);
     res.end(reply[1]);
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
-    const options = { provider: 'test', url: `http://127.0.0.1:${server.address().port}`, headers: {}, body: {}, waitsMs: [5, 5, 5] };
+    const options = { provider: 'test', url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, headers: {}, body: {}, waitsMs: [5, 5, 5] };
     await run(options, () => calls);
   } finally {
     server.closeAllConnections();
@@ -98,7 +99,7 @@ test('retries stop after the last wait', async (t) => {
 
 test('other client errors are not retried, and the key is hidden', async () => {
   await withServer([[400, 'bad key sk-secret']], async (options, calls) => {
-    await assert.rejects(postJson({ ...options, secret: 'sk-secret' }), (err) => /HTTP 400/.test(err.message) && !err.message.includes('sk-secret'));
+    await assert.rejects(postJson({ ...options, secret: 'sk-secret' }), (err: Error) => /HTTP 400/.test(err.message) && !err.message.includes('sk-secret'));
     assert.equal(calls(), 1);
   });
 });

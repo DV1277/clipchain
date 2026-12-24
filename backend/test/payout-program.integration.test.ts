@@ -14,6 +14,7 @@ import anchor from '@anchor-lang/core';
 import { bountyLamports } from '../src/payout/formula.ts';
 import idl from '../src/payout/idl.json' with { type: 'json' };
 import { createProgramDriver, programClient } from '../src/payout/program.ts';
+import type { AddressInfo } from 'node:net';
 
 const { BN } = anchor;
 
@@ -32,7 +33,7 @@ function skipReason() {
 
 const freePort = () => new Promise((resolve, reject) => {
   const server = net.createServer().on('error', reject).listen(0, '127.0.0.1', () => {
-    const { port } = server.address();
+    const { port } = server.address() as AddressInfo;
     server.close(() => resolve(port));
   });
 });

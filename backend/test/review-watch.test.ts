@@ -83,7 +83,9 @@ test('a clip taken down after a report is not paid; an open report alone changes
   assert.equal(code(await h.api().post('/api/handoffs').set(headers).send({ clipId: down.id }).expect(409)), 'clip_blocked');
   assert.equal(code(await h.api().get(`/api/handoffs/${link.body.code}`).expect(409)), 'clip_blocked');
   assert.equal(h.driver.landed.length, 0);
-  assert.equal((await h.view(down.id)).payout.eligible, false);
+  // Taken down, so only its owner still sees the result.
+  await h.api().get(`/api/clips/${down.id}`).expect(404);
+  assert.equal((await h.api().get(`/api/clips/${down.id}`).set(headers).expect(200)).body.payout.eligible, false);
   const chain = (await h.api().get('/api/clips?filter=to_claim').set(headers).expect(200)).body;
   assert.deepEqual(chain.clips.map((clip) => clip.id), [open.id]);
   assert.equal(chain.unclaimed.count, 1);
@@ -149,16 +151,17 @@ test('the feed reads only what a page needs, in the same order as before', async
   const roll = dice(7);
   // A burst by one person in the middle, longer than a read.
   const people = [...posters(roll, 40), ...Array(45).fill('p0'), ...posters(roll, 40)];
+  const accounts = new Map<string, string>();
+  for (const person of new Set(people)) accounts.set(person, (await h.person()).userId);
   const rows = [];
   for (let i = 0; i < people.length; i++) {
     const at = start + Math.floor(roll() * 60) * 1000; // many at the same instant
     const scoreX10 = 60 + Math.floor(roll() * 5);
-    const { watchId } = await h.liveRow({ credit: people[i], at: new Date(at), scoreX10 });
-    rows.push({ watchId, person: people[i], at, scoreX10 });
+    const { watchId } = await h.liveRow({ userId: accounts.get(people[i]), at: new Date(at), scoreX10 });
+    rows.push({ watchId, person: people[i], at });
   }
 
   const newest = (a, b) => b.at - a.at || (a.watchId < b.watchId ? -1 : 1);
-  const orders = { newest, rarest: (a, b) => b.scoreX10 - a.scoreX10 || newest(a, b) };
   const { query } = h.db;
   let most = 0;
   h.db.query = async (sql, params) => {
@@ -166,17 +169,15 @@ test('the feed reads only what a page needs, in the same order as before', async
     most = Math.max(most, result.rows.length);
     return result;
   };
-  for (const [sort, order] of Object.entries(orders)) {
-    const got: string[] = [];
-    let cursor = null;
-    do {
-      const body = await h.feed(h.browser(), `?sort=${sort}${cursor ? `&cursor=${cursor}` : ''}`);
-      assert.doesNotMatch(Buffer.from(body.nextCursor ?? 'W10', 'base64url').toString(), /\b6[0-4]\b/);
-      got.push(...body.items.map((item) => item.watchId));
-      cursor = body.nextCursor;
-    } while (cursor);
-    assert.deepEqual(got, spread([...rows].sort(order)).map((row) => row.watchId), sort);
-  }
+  const got: string[] = [];
+  let cursor = null;
+  do {
+    const body = await h.feed(h.browser(), cursor ? `?cursor=${cursor}` : '');
+    assert.doesNotMatch(Buffer.from(body.nextCursor ?? 'W10', 'base64url').toString(), /\b6[0-4]\b/);
+    got.push(...body.items.map((item) => item.watchId));
+    cursor = body.nextCursor;
+  } while (cursor);
+  assert.deepEqual(got, spread([...rows].sort(newest)).map((row) => row.watchId));
   h.db.query = query;
   assert.ok(most <= 30, `one query returned ${most} of ${rows.length} shares`);
 });

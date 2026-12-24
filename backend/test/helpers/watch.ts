@@ -48,6 +48,11 @@ const probeJson = (file: string) => JSON.parse(execFileSync(ffprobeStatic.path, 
 
 const CONFIRMATIONS = { peopleAgreed: true, noPrivatePlaces: true, publicUntilTakenDown: true };
 
+const CLAIM = {
+  signature: 'Ada Example', work: 'My film of the comet.', name: 'Ada Example', address: '1 Sample Street, Sampletown',
+  phone: '+1 555 0100', email: 'ada@example.org', goodFaith: true, accurate: true,
+};
+
 async function watchHarness(t, { sharingOpen = true, watchOpen = true, ...options }: any = {}) {
   const purged: string[] = [];
   const h = await createAuthHarness({
@@ -126,7 +131,10 @@ async function watchHarness(t, { sharingOpen = true, watchOpen = true, ...option
   const publicFile = (key: string) => path.join(h.config.watch.localPublicDir, key);
   const privateFile = (key: string) => path.join(h.config.localObjectsDir, key);
   const feed = async (client = h.browser(), query = '') => (await client.get(`/api/feed${query}`).expect(200)).body;
-  const report = (body: object) => h.browser().post('/api/reports').send({ reason: 'other', details: 'Please look.', ...body });
+  // A copyright report needs its notice; a test about the notice gives its own.
+  const report = (body: any) => h.browser().post('/api/reports').send({
+    reason: 'other', details: 'Please look.', ...(body.reason === 'copyright' && { copyright: CLAIM }), ...body,
+  });
   const audit = async () => (await h.db.query('SELECT actor, action, target, detail FROM audit_log ORDER BY id')).rows;
 
   return Object.assign(h, { purged, person, admin, clip, ask, approve, share, liveRow, idle, publicFile, privateFile, feed, report, audit });
@@ -138,4 +146,4 @@ const uprightClip = () => {
   return make('upright.mov', ['-display_rotation', '90', '-i', flat, '-c', 'copy', '-map_metadata', '0', '-movflags', '+use_metadata_tags']);
 };
 
-export { watchHarness, uprightClip, phoneClip, lumClip, probeJson, CONFIRMATIONS };
+export { watchHarness, uprightClip, phoneClip, lumClip, probeJson, CONFIRMATIONS, CLAIM };

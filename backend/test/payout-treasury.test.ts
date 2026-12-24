@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Keypair, SystemInstruction, Transaction } from '@solana/web3.js';
+import type { Connection } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { getPayoutDriver, parseKeypair } from '../src/payout/index.ts';
 
 const treasury = Keypair.generate();
-const solana = (extra) => ({ solana: { payoutMode: 'treasury', rpcUrl: 'http://127.0.0.1:1', treasurySecret: bs58.encode(treasury.secretKey), ...extra } });
+const solana = (extra: object = {}) => ({ solana: { payoutMode: 'treasury', rpcUrl: 'http://127.0.0.1:1', treasurySecret: bs58.encode(treasury.secretKey), ...extra } });
 const payment = { clipHashHex: 'ab'.repeat(32), recipient: Keypair.generate().publicKey.toBase58(), scoreX10: 90, lamports: 81_000_000 };
 
-function fakeConnection(overrides = {}) {
+// Only the calls the treasury driver makes.
+function fakeConnection(overrides: object = {}) {
   return {
     getGenesisHash: async () => 'devnet',
     getLatestBlockhash: async () => ({ blockhash: Keypair.generate().publicKey.toBase58(), lastValidBlockHeight: 500 }),
@@ -18,7 +20,7 @@ function fakeConnection(overrides = {}) {
     getSignatureStatuses: async () => ({ context: { slot: 900 }, value: [null] }),
     getEpochInfo: async () => ({ blockHeight: 501, absoluteSlot: 900 }),
     ...overrides,
-  };
+  } as unknown as Connection;
 }
 
 test('signs a real transfer for the exact amount without sending it', async () => {
@@ -48,7 +50,7 @@ test('refuses to sign when the RPC server is on mainnet', async () => {
 
 test('reports expiry only when it is certain', async () => {
   const query = { signature: 'x', lastValidBlockHeight: 500 };
-  const status = (overrides) => getPayoutDriver(solana(), { connection: fakeConnection(overrides) }).status(query);
+  const status = (overrides?: object) => getPayoutDriver(solana(), { connection: fakeConnection(overrides) }).status(query);
   const found = (value) => ({ getSignatureStatuses: async () => ({ context: { slot: 900 }, value: [value] }) });
 
   assert.equal(await status(), 'expired');
@@ -69,5 +71,5 @@ test('works without a key and never prints a bad one', async () => {
   assert.equal(driver.address(), null);
   await assert.rejects(driver.prepare(payment), { code: 'payout_unavailable' });
   assert.equal(parseKeypair(JSON.stringify([...treasury.secretKey]), 'X').publicKey.toBase58(), treasury.publicKey.toBase58());
-  assert.throws(() => parseKeypair('secretvalue', 'X'), (err) => !err.message.includes('secretvalue'));
+  assert.throws(() => parseKeypair('secretvalue', 'X'), (err: Error) => !err.message.includes('secretvalue'));
 });

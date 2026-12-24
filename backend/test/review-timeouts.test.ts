@@ -68,7 +68,7 @@ test('a copy for the models that runs out of time is tried again, with no verdic
 
 // ---- reports say whether they found the clip --------------------------------------
 
-test('a report says whether the link or id matched a clip, and nothing else about it', async (t) => {
+test('a report says whether the link or id matched a clip and was hidden, and nothing else about it', async (t) => {
   const h = await watchHarness(t);
   const { id, watchId } = await h.liveRow({ credit: 'a' });
   const send = async (clip: string) => (await h.report({ clip, reason: 'intimate_image' }).expect(201)).body;
@@ -76,7 +76,8 @@ test('a report says whether the link or id matched a clip, and nothing else abou
     ['https://clipchain.example/clip/not-a-real-one', false], ['00000000-0000-4000-8000-000000000000', false]] as const) {
     const body = await send(clip);
     assert.equal(body.matched, matched, clip);
-    assert.deepEqual(Object.keys(body).sort(), ['createdAt', 'decidedAt', 'dueAt', 'matched', 'reason', 'state', 'ticket']);
+    assert.equal(body.hidClip, matched, clip);
+    assert.deepEqual(Object.keys(body).sort(), ['createdAt', 'decidedAt', 'dueAt', 'hidClip', 'matched', 'reason', 'state', 'ticket']);
     assert.equal((await h.browser().get(`/api/reports/${body.ticket}`).expect(200)).body.matched, matched);
   }
 });

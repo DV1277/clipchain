@@ -107,9 +107,17 @@ test('a demo clip left from the old website cannot claim', async (t) => {
 test('crash between sign and submit does not double pay', async (t) => {
   const { h, wallet, clip } = await withClip(t);
   // The signature is already in the database when submit starts; then nothing is sent.
+  // Sending is not awaited, so the hook may finish after the reply (it does on
+  // a slow database): wait for it before looking.
   let saved;
-  h.driver.beforeSubmit = async () => { saved = (await claimRow(h, clip)).signature; throw new Error('process killed'); };
+  let hookDone;
+  const hookRan = new Promise((resolve) => { hookDone = resolve; });
+  h.driver.beforeSubmit = async () => {
+    try { saved = (await claimRow(h, clip)).signature; } finally { hookDone(); }
+    throw new Error('process killed');
+  };
   assert.equal((await h.claim(clip.id, wallet)).body.claim.status, 'pending');
+  await hookRan;
   assert.equal(saved, 'sig-1');
   h.driver.beforeSubmit = null;
   h.restart();

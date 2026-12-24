@@ -4,7 +4,7 @@ import bs58 from 'bs58';
 import nacl from 'tweetnacl';
 import request from 'supertest';
 import { formatSiwsMessage } from '../../../shared/account.ts';
-import { createHarness, newWallet, unique } from './app.ts';
+import { createHarness, newWallet, stubLogger, unique } from './app.ts';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -28,7 +28,7 @@ async function createAuthHarness({ tweak = null, rateLimits = false, appOptions 
     },
     appOptions: {
       emailSender: { sendCode: async (email, code) => { codes.set(email, code); } },
-      logger: { error: (...args) => logs.push(args.join(' ')), warn() {} },
+      logger: stubLogger({ error: (...args) => logs.push(args.join(' ')), warn() {} }),
       ...appOptions,
     },
   });

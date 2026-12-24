@@ -6,7 +6,7 @@ import { createHarness, newWallet, unique } from './helpers/app.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const code = (res) => res.body.error?.code;
-async function withApp(t, options) {
+async function withApp(t, options?) {
   const h = await createHarness(options);
   t.after(() => h.close());
   return h;

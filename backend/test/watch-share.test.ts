@@ -7,6 +7,9 @@ import { unique } from './helpers/app.ts';
 import { CONFIRMATIONS, probeJson, uprightClip, watchHarness } from './helpers/watch.ts';
 import { createPipeline } from '../src/clips/pipeline.ts';
 import { createWatchFiles } from '../src/watch/files.ts';
+import { SHARE_HOLD_DAYS } from '../../shared/watch.ts';
+
+const DAY = 24 * 60 * 60 * 1000;
 
 test('request to live to taken down: a clean copy, then nothing left', async (t) => {
   const h = await watchHarness(t);
@@ -203,6 +206,82 @@ test('switches closed: no asking, no feed, no guessing; taking down and reportin
   await owner.client.delete(`/api/clips/${id}/share`).expect(200);
 });
 
+// Retention, with the clip's usual deletion time `days` ago.
+async function retainAt(h, id: string, days: number) {
+  await h.db.query('UPDATE clips SET delete_after = $2 WHERE id = $1', [id, new Date(h.clock().getTime() - days * DAY)]);
+  await h.services().runRetention();
+}
+
+test('a request waiting to be checked keeps the original, and can still be approved', async (t) => {
+  const h = await watchHarness(t);
+  const [owner, boss] = [await h.person(), await h.admin()];
+  const { id, storageKey } = await h.clip(owner.userId);
+  const unasked = await h.clip(owner.userId);
+  await h.ask(owner.client, id).expect(202);
+
+  await retainAt(h, unasked.id, 0.01);
+  assert.equal(await h.storage.head(unasked.storageKey), null, 'without a request it goes on time');
+  await retainAt(h, id, SHARE_HOLD_DAYS - 0.01);
+  assert.ok(await h.storage.head(storageKey), 'held while the request waits');
+
+  const [request] = (await boss.client.get('/api/admin/sharing').expect(200)).body.requests;
+  const { rows: [{ delete_after }] } = await h.db.query('SELECT delete_after FROM clips WHERE id = $1', [id]);
+  assert.equal(new Date(request.videoDeletedAfter).getTime() - delete_after.getTime(), SHARE_HOLD_DAYS * DAY);
+  assert.equal(request.videoAvailable, true);
+
+  // Approved, but the copy is not made yet: still held, and not closed.
+  await h.services().pipeline.stop(0);
+  await h.approve(boss, id).expect(200);
+  await h.services().runRetention();
+  assert.ok(await h.storage.head(storageKey));
+  h.restart();
+  h.services().pipeline.kick();
+  await h.idle();
+  const { rows: [share] } = await h.db.query('SELECT state FROM shares WHERE clip_id = $1', [id]);
+  assert.equal(share.state, 'live');
+
+  // Once live it has its own copy, and the original goes.
+  await h.services().runRetention();
+  assert.equal(await h.storage.head(storageKey), null);
+  assert.equal((await h.feed()).items.length, 1);
+});
+
+test('still undecided after the extra days: the original is deleted and the request closed, with the reason', async (t) => {
+  const h = await watchHarness(t);
+  const [owner, boss] = [await h.person(), await h.admin()];
+  const { id, storageKey } = await h.clip(owner.userId);
+  await h.ask(owner.client, id).expect(202);
+  await retainAt(h, id, SHARE_HOLD_DAYS + 0.01);
+
+  assert.equal(await h.storage.head(storageKey), null);
+  const { share } = (await owner.client.get(`/api/clips/${id}/share`).expect(200)).body;
+  assert.deepEqual([share.state, share.timedOut], ['refused', true]);
+  assert.match(share.reason, /Nobody decided on this request in time/);
+  assert.deepEqual((await boss.client.get('/api/admin/sharing').expect(200)).body.requests, []);
+  assert.equal(code(await h.approve(boss, id).expect(409)), 'already_decided');
+  assert.deepEqual((await h.audit()).filter((e) => e.action === 'share_timed_out'), [
+    { actor: 'system', action: 'share_timed_out', target: id, detail: null },
+  ]);
+  await h.services().runRetention();
+  assert.equal((await h.audit()).filter((e) => e.action === 'share_timed_out').length, 1);
+});
+
+test('a request withdrawn or refused holds the original no longer', async (t) => {
+  const h = await watchHarness(t);
+  const [owner, boss] = [await h.person(), await h.admin()];
+  const [one, two] = [await h.clip(owner.userId), await h.clip(owner.userId)];
+  await h.ask(owner.client, one.id).expect(202);
+  await h.ask(owner.client, two.id, { handle: undefined }).expect(202);
+  await owner.client.delete(`/api/clips/${one.id}/share`).expect(200);
+  await boss.client.post(`/api/admin/sharing/${two.id}`).send({ decision: 'refuse', reason: 'Too dark.' }).expect(200);
+  for (const clip of [one, two]) {
+    await retainAt(h, clip.id, 1);
+    assert.equal(await h.storage.head(clip.storageKey), null);
+  }
+  const { share } = (await owner.client.get(`/api/clips/${two.id}/share`).expect(200)).body;
+  assert.deepEqual([share.reason, share.timedOut], ['Too dark.', false]);
+});
+
 test('deleting a clip or the account takes the shared copy with it', async (t) => {
   const h = await watchHarness(t);
   const [owner, boss] = [await h.person(), await h.admin()];
@@ -255,7 +334,7 @@ test('a worker that dies mid-copy: another finishes it, once', async (t) => {
   await stuck;
   await dying.stop(0); // no more heartbeats: its lease runs out
 
-  const next = worker(async (key, file) => { puts.push(key); await files.publicStore.put(key, file); });
+  const next = worker(async (key, file, type) => { puts.push(key); await files.publicStore.put(key, file, type); });
   t.after(() => next.stop());
   h.advance(91_000);
   await next.idle();
@@ -288,10 +367,10 @@ test('taken down while the copy is being made: nothing is left public', async (t
       ...files,
       publicStore: {
         ...files.publicStore,
-        put: async (key, file) => {
+        put: async (key, file, type) => {
           if (!keys.length) await owner.client.delete(`/api/clips/${id}/share`).expect(200);
           keys.push(key);
-          await files.publicStore.put(key, file);
+          await files.publicStore.put(key, file, type);
         },
       },
     },

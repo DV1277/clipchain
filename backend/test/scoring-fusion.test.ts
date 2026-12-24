@@ -7,7 +7,7 @@ const answer = (provider, frequencyClass, over = {}) => ({
   provider, model: 'test-model', eventType: 'Tornado', category: 'Weather', frequencyClass,
   confidence: 0.75, authenticity: 'original', description: 'A tornado.', evidence: ['a', 'b'], ...over,
 });
-const pair = (a, b, overA, overB) => fuse([answer('gemini', a, overA), answer('twelvelabs', b, overB)], 'Weather');
+const pair = (a: string, b: string, overA?: object, overB?: object) => fuse([answer('gemini', a, overA), answer('twelvelabs', b, overB)], 'Weather');
 
 test('every category has an example for every class, and the ranges cover 0 to 100 with no gaps', () => {
   for (const category of CATEGORIES) for (const c of CLASSES) assert.ok(EXAMPLES[category][c.id], `${category}/${c.id}`);

@@ -43,8 +43,10 @@ export const apiEnv: Record<string, string> = {
   SOLANA_CLUSTER: 'devnet',
   SCORING_WORKER: 'inline',
   PGLITE_DIR: path.join(STATE, 'pglite'),
-  // The whole site's daily cap would stop a long run. Every other limit is left as it is.
+  // The whole site's daily caps, on clips and on bounties paid, would stop a long
+  // run. Every other limit is left as it is. Payouts here are fake.
   CLIPS_PER_DAY_TOTAL: '100000',
+  BOUNTY_DAILY_CAP_LAMPORTS: '1000000000000',
   E2E_STATE_DIR: STATE,
 }
 

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 
 permissions:
@@ -66,3 +66,67 @@ jobs:
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
       - run: cargo build-sbf
       - run: cargo test
+
+  # The end-to-end suite (e2e/README.md), one job for each part so that they run
+  # side by side. No secrets: the judges and payouts are faked, the database is
+  # embedded.
+  e2e:
+    name: e2e (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: chromium, browser: chromium }
+          - { project: checks, browser: chromium }
+          - { project: firefox, browser: firefox }
+          - { project: webkit, browser: webkit }
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+      - id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
+      # Run even when the browser came from the cache: the system libraries are not in it.
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # Builds the website, starts it and the API, and stops both.
+      - run: npx playwright test --project=${{ matrix.project }}
+      # Timings on a shared runner are noisy, so this reports and never fails the build.
+      - name: Speed (report only)
+        if: matrix.project == 'checks'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          E2E_SKIP_BUILD: '1'
+        run: |
+          npx playwright test --project=speed --retries=0 --reporter=list | tee speed.log
+          { echo '### Speed (report only)'; echo '```'; grep -E '\[speed\] /|^ +[0-9]+\) |passed|failed|flaky' speed.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-${{ matrix.project }}
+          path: |
+            e2e/playwright-report
+            e2e/.api.log
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

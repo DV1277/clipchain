@@ -4,14 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'http';
 import { openDatabase, postgresOptions } from '../src/db/index.ts';
+import { openTestDatabase } from './helpers/db.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { createS3Storage } from '../src/storage/s3.ts';
 import { createLocalStorage } from '../src/storage/local.ts';
+import type { AddressInfo } from 'node:net';
 
 test('migrations run once and transactions roll back', async (t) => {
-  const db = await openDatabase();
+  const db = await openTestDatabase();
   t.after(() => db.close());
-  assert.deepEqual(await migrate(db), ['001_init.sql', '002_attempts_and_settings.sql', '003_jobs.sql', '004_flow.sql', '005_accounts.sql', '006_push.sql', '007_watch.sql', '008_limits.sql']);
+  assert.deepEqual(await migrate(db), ['001_init.sql', '002_attempts_and_settings.sql', '003_jobs.sql', '004_flow.sql', '005_accounts.sql', '006_push.sql', '007_watch.sql', '008_limits.sql', '009_adopted_rules.sql']);
   assert.deepEqual(await migrate(db), []);
   await assert.rejects(db.transaction(async (tx) => {
     await tx.query(`INSERT INTO app_settings VALUES ('a', 'b')`);
@@ -39,6 +41,14 @@ test('S3 upload links sign the content type and length', async () => {
   assert.deepEqual(headers, { 'Content-Type': 'video/mp4' });
 });
 
+test('the S3 driver copies within the bucket', async () => {
+  const sent = [];
+  const s3 = createS3Storage({ endpoint: 'https://example.r2.cloudflarestorage.com', region: 'auto', bucket: 'b', accessKeyId: 'k', secretAccessKey: 's' },
+    { send: async (command) => { sent.push([command.constructor.name, command.input]); return {}; } });
+  await s3.copy('clips/x.mp4', 'preserved/clips/x.mp4');
+  assert.deepEqual(sent, [['CopyObjectCommand', { Bucket: 'b', Key: 'preserved/clips/x.mp4', CopySource: 'b/clips/x.mp4' }]]);
+});
+
 test('viewing links are signed and expire quickly', async () => {
   const s3 = createS3Storage({ endpoint: 'https://example.r2.cloudflarestorage.com', region: 'auto', bucket: 'b', accessKeyId: 'k', secretAccessKey: 's' });
   const { url, expiresInSeconds } = await s3.presignGet('clips/x.mp4');
@@ -58,7 +68,7 @@ test('the S3 driver reads, deletes and reports missing objects', async (t) => {
   }).listen(0, '127.0.0.1');
   await new Promise((resolve) => { server.once('listening', resolve); });
   t.after(() => { server.close(); server.closeAllConnections(); });
-  const s3 = createS3Storage({ endpoint: `http://127.0.0.1:${server.address().port}`, region: 'auto', bucket: 'b', accessKeyId: 'k', secretAccessKey: 's' });
+  const s3 = createS3Storage({ endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, region: 'auto', bucket: 'b', accessKeyId: 'k', secretAccessKey: 's' });
   const file = `${os.tmpdir()}/clipchain-s3-${process.pid}`;
   t.after(() => fs.rmSync(file, { force: true }));
 

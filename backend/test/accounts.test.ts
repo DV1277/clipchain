@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { getMigrations } from 'better-auth/db/migration';
 import { authOptions } from '../src/auth/index.ts';
 import { openDatabase } from '../src/db/index.ts';
+import { openTestDatabase } from './helpers/db.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { newWallet } from './helpers/app.ts';
 import { code, createAuthHarness, ORIGIN } from './helpers/auth.ts';
@@ -16,7 +17,7 @@ async function harness(t, options = {}) {
 }
 
 test('the hand-written tables have everything Better Auth expects', async (t) => {
-  const db = await openDatabase();
+  const db = await openTestDatabase();
   t.after(() => db.close());
   await migrate(db);
   const config = { env: 'test', frontendUrl: ORIGIN, solana: { cluster: 'devnet' } };
@@ -154,7 +155,7 @@ for (const [name, signIn] of [
   ['a wallet', (h, client) => h.signInWallet(client)],
   ['Google', (h, client) => h.signInGoogle(client, { sub: 'g-1', email: 'one@example.com' }).expect(200)],
   ['an email code', (h, client) => h.signInEmail(client, 'two@example.com')],
-]) {
+] as const) {
   test(`signing in with ${name} moves the temporary account's clips, then deletes it`, async (t) => {
     const h = await harness(t);
     const client = h.browser();

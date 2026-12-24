@@ -34,7 +34,7 @@ test('the feed never holds the score, level or clip id of a clip you have not ca
     assert.ok(!sent.includes(a.id) && !sent.includes(b.id), 'the clip id would give the score away');
     assert.deepEqual(Object.keys(item).sort(), ['category', 'credit', 'flashes', 'handle', 'isExample', 'isOwn', 'place', 'posterUrl', 'reveal', 'title', 'videoUrl', 'watchId']);
   };
-  for (const sort of ['newest', 'rarest']) (await all(h, viewer, `sort=${sort}`)).items.forEach(clean);
+  (await all(h, viewer)).items.forEach(clean);
 
   const reveal = (await viewer.post(`/api/clips/${a.watchId}/call`).send({ level: 'rare' }).expect(200)).body;
   assert.deepEqual(reveal, { yourCall: 'rare', clipId: a.id, score: 8.3, level: 'rare', calls: null });
@@ -124,16 +124,20 @@ test('only one person’s clips left: the rest wait', () => {
   assert.deepEqual(spread(rows).map((r) => r.i), [0, 2, 1]);
 });
 
-test('rarest first, one kind of clip, and a cursor that holds no score', async (t) => {
+test('no order follows the scores; one kind of clip, and a cursor that holds no score', async (t) => {
   const h = await watchHarness(t);
+  const made: string[] = [];
   for (let i = 0; i < 12; i++) {
-    await h.liveRow({ scoreX10: 60 + i * 3, credit: `c${i}`, category: i % 2 ? 'Wildlife' : 'Weather' });
+    const at = new Date(h.clock().getTime() - (12 - i) * HOUR);
+    // The rarest were posted in the middle, so no date order looks like a score order.
+    const { watchId } = await h.liveRow({ scoreX10: 60 + ((i * 5) % 12) * 3, at, credit: `c${i}`, category: i % 2 ? 'Wildlife' : 'Weather' });
+    made.unshift(watchId);
   }
   const viewer = h.browser();
-  const { items, pages } = await all(h, viewer, 'sort=rarest');
-  const scores = [];
-  for (const item of items) scores.push((await viewer.post(`/api/clips/${item.watchId}/call`).send({ level: 'seen' }).expect(200)).body.score);
-  assert.deepEqual(scores, [...scores].sort((x, y) => y - x));
+  await viewer.get('/api/feed?sort=rarest').expect(400);
+  const { items, pages } = await all(h, viewer);
+  assert.deepEqual(items.map((i) => i.watchId), made, 'by date alone');
+  assert.deepEqual((await all(h, viewer, 'sort=newest')).items.map((i) => i.watchId), made);
   const cursor = JSON.parse(Buffer.from(pages[0].nextCursor, 'base64url').toString());
   assert.equal(cursor.length, 2);
   assert.equal(cursor[0], items[9].watchId);
@@ -144,6 +148,27 @@ test('rarest first, one kind of clip, and a cursor that holds no score', async (
   await viewer.get('/api/feed?sort=oldest').expect(400);
   await viewer.get('/api/feed?kind=Cats').expect(400);
   await viewer.get('/api/feed?cursor=abc').expect(400);
+});
+
+test('examples from one source are not one person: all are shown, and real people still take turns', async (t) => {
+  const h = await watchHarness(t);
+  const [ann, ben] = [await h.person('ann'), await h.person('ben')];
+  const made: { watchId: string; who: string }[] = [];
+  const add = async (who: string, hoursAgo: number, input: object) => {
+    const at = new Date(h.clock().getTime() - hoursAgo * HOUR);
+    made.push({ watchId: (await h.liveRow({ ...input, at })).watchId, who });
+  };
+  // Twelve examples with one credit, then two of Ann's in a row, then one of Ben's.
+  for (let i = 0; i < 12; i++) await add('example', i, { credit: 'NASA' });
+  await add('ann', 20, { userId: ann.userId });
+  await add('ann', 21, { userId: ann.userId });
+  await add('ben', 22, { userId: ben.userId });
+
+  const { items, pages } = await all(h, h.browser());
+  assert.deepEqual(pages.map((p) => p.items.length), [10, 5]);
+  const order = items.map((i) => i.watchId);
+  assert.deepEqual(order.slice(0, 12), made.slice(0, 12).map((m) => m.watchId), 'examples follow one another');
+  assert.deepEqual(order.slice(12), [made[12], made[14], made[13]].map((m) => m.watchId), 'Ann waits for someone else');
 });
 
 test('guesses are limited to 200 an hour per address', async (t) => {

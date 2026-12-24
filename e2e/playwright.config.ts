@@ -18,7 +18,9 @@ const chrome = {
 export default defineConfig({
   testDir: './tests',
   outputDir: './test-results',
-  snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
+  // Each system draws text its own way, so each has its own saved pictures: the
+  // ones made on a Mac have no suffix, the others end in -linux or -win32.
+  snapshotPathTemplate: `{testDir}/__screenshots__/{arg}${process.platform === 'darwin' ? '' : '-{platform}'}{ext}`,
   // One database and one console to read email codes from, so one test at a time.
   workers: 1,
   timeout: 240_000,

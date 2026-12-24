@@ -6,8 +6,10 @@ import { createHash, randomBytes } from 'crypto';
 import bs58 from 'bs58';
 import nacl from 'tweetnacl';
 import request from 'supertest';
+import type { Response } from 'supertest';
 import { Keypair } from '@solana/web3.js';
 import { openDatabase } from '../../src/db/index.ts';
+import { openTestDatabase } from './db.ts';
 import { migrate } from '../../src/db/migrate.ts';
 import { createLocalStorage } from '../../src/storage/local.ts';
 import { createApp } from '../../src/app.ts';
@@ -15,7 +17,10 @@ import { formatSiwsMessage } from '../../../shared/account.ts';
 
 const ORIGIN = 'http://localhost:3000';
 
-const testConfig = (root) => ({
+// Watch tests add `watch` in their tweak.
+type WatchConfig = { sharingOpen: boolean; watchOpen: boolean; sharesPerDay: number; localPublicDir?: string };
+
+const baseConfig = (root: string) => ({
   env: 'test',
   frontendUrl: ORIGIN,
   publicApiUrl: 'http://api.test',
@@ -33,12 +38,23 @@ const testConfig = (root) => ({
   },
 });
 
+function testConfig(root: string) {
+  const config: ReturnType<typeof baseConfig> & { watch?: WatchConfig } = baseConfig(root);
+  return config;
+}
+
+// A logger with only the methods a test cares about. The server's code calls
+// no others, and skips `warn` when there is none.
+const stubLogger = (methods: Partial<Console> = {}) => ({ error() {}, ...methods }) as Console;
+
 // The uploaded "video" is a small JSON file that says how it should be
 // analysed, so each test controls the result through its content.
 const readSpec = (filePath) => JSON.parse(fs.readFileSync(filePath, 'utf8'));
 function fakeAnalyzer() {
   const analyzer = {
     calls: 0,
+    // Set to hold every analysis until it resolves.
+    gate: null as Promise<unknown> | null,
     NEAR_DUPLICATE_THRESHOLD: 0.9,
     async probe(filePath) {
       try {
@@ -99,6 +115,9 @@ function fakeDriver() {
     landed: [],
     states: new Map(),
     onSubmit: 'confirmed',
+    // Set to make preparing fail, or to step in before a payment is sent.
+    prepareError: null as Error | null,
+    beforeSubmit: null as ((signature: string) => unknown) | null,
     address: () => 'TreasuryAddress',
     balanceLamports: async () => 1e9,
     async prepare(payment) {
@@ -119,19 +138,26 @@ function fakeDriver() {
 
 // Sends when awaited, and checks .expect(status), like a supertest request. For
 // helpers that have something to do before they can send.
-function later(send: () => Promise<any>) {
-  let expected = null;
-  let sent: Promise<any>;
+type Pending = PromiseLike<Response> & { expect(status: number): Pending };
+
+function later(send: () => Promise<Response>): Pending {
+  let expected: number | null = null;
+  let sent: Promise<Response>;
   const run = () => (sent ??= send().then((res) => {
     if (expected !== null) assert.equal(res.status, expected, `expected ${expected}, got ${res.status} ${JSON.stringify(res.body)}`);
     return res;
   }));
-  const pending = {
-    expect(status: number) { expected = status; return pending; },
+  const pending: Pending = {
+    expect(status) { expected = status; return pending; },
     then: (done, failed) => run().then(done, failed),
   };
   return pending;
 }
+
+// Local storage, but a test may swap in a bucket's kind of viewing link.
+type TestStorage = Omit<ReturnType<typeof createLocalStorage>, 'presignGet'> & {
+  presignGet(key: string): Promise<{ path?: string; url?: string; expiresInSeconds?: number }>;
+};
 
 // `analyzer` and `video` replace the fakes, for tests with real video files.
 type Options = { rateLimits?: boolean; tweak?: (config: any) => void; work?: boolean; testUserHeader?: boolean; appOptions?: object; analyzer?: any; video?: any };
@@ -140,16 +166,16 @@ async function createHarness({ rateLimits = false, tweak = null, work = true, te
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'clipchain-test-'));
   const config = testConfig(root);
   if (tweak) tweak(config);
-  const db = await openDatabase();
+  const db = await openTestDatabase();
   await migrate(db);
-  const storage = createLocalStorage(config);
+  const storage: TestStorage = createLocalStorage(config);
   const analyzer = replace.analyzer ?? fakeAnalyzer();
   const video = 'video' in replace ? replace.video : fakeVideo();
   const driver = fakeDriver();
   const time = { offset: 0 };
   const clock = () => new Date(Date.now() + time.offset);
   const build = () => createApp({
-    config, db, storage, analyzer, payoutDriver: driver, clock, rateLimits, testUserHeader, logger: { error() {} },
+    config, db, storage, analyzer, payoutDriver: driver, clock, rateLimits, testUserHeader, logger: stubLogger(),
     claimOptions: { confirmWaitMs: 60, pollMs: 5 }, pipelineOptions: { pollMs: 0, work, ...(video && { video }) },
     ...appOptions,
   });
@@ -202,7 +228,7 @@ async function createHarness({ rateLimits = false, tweak = null, work = true, te
         const at = (link.partNumber - 1) * created.body.partSize;
         await h.putPart(link, bytes.subarray(at, at + created.body.partSize)).expect(200);
       }
-      const cookie = created.headers['set-cookie']?.map((c) => c.split(';')[0]).join('; ');
+      const cookie = created.get('Set-Cookie')?.map((c) => c.split(';')[0]).join('; ');
       await h.complete(created.body.clipId).set(cookie ? { Cookie: cookie, Origin: ORIGIN } : {}).expect(200);
       return created.body.clipId;
     },
@@ -240,7 +266,7 @@ async function createHarness({ rateLimits = false, tweak = null, work = true, te
           const { body: input } = await post('/api/auth/siws/nonce').send({ purpose: 'sign-in' }).expect(200);
           const message = formatSiwsMessage({ ...input, address });
           const res = await post('/api/auth/sign-in/siws').send({ address, message, signature: h.sign(message, wallet) }).expect(200);
-          return { userId: res.body.userId, cookie: res.headers['set-cookie'].map((c) => c.split(';')[0]).join('; ') };
+          return { userId: res.body.userId, cookie: res.get('Set-Cookie').map((c) => c.split(';')[0]).join('; ') };
         })());
       }
       return accounts.get(address);
@@ -287,4 +313,4 @@ const newWallet = () => Keypair.generate();
 let counter = 0;
 const unique = (spec = {}) => ({ n: counter++, ...spec });
 
-export { createHarness, newWallet, unique, readSpec };
+export { createHarness, newWallet, unique, readSpec, stubLogger };

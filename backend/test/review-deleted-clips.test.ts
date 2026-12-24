@@ -33,7 +33,7 @@ async function submit(h, client, trim: object = {}) {
 
 // Runs `step` once, the first time `name` of `object` is called for `when`,
 // before or after the real thing.
-function during(object, name: string, step: () => Promise<unknown>, { when = (..._args) => true, after = false } = {}) {
+function during(object, name: string, step: () => Promise<unknown>, { when = (..._args) => true, after = false }: { when?: (...args: unknown[]) => boolean; after?: boolean } = {}) {
   const real = object[name];
   object[name] = async (...args) => {
     if (!when(...args)) return real(...args);
