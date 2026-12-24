@@ -26,7 +26,7 @@ export default function ReportPage() {
           <h2 id="next-h">What happens next</h2>
           <dl>
             <dt>Intimate images and child safety</dt>
-            <dd>A person reviews intimate-image and child-safety reports within 48 hours. If your link matches a clip in Watch, it is hidden from Watch now.</dd>
+            <dd>A person reviews intimate-image and child-safety reports within 48 hours. A clip your link matches is hidden at once, from Watch and from its result page. The one exception: an intimate-image report about a clip a person has already checked for that reason and kept.</dd>
           </dl>
           <dl>
             <dt>Everything else</dt>

@@ -101,7 +101,7 @@
 }
 .r-btn--uv .r-btn__face {
   background: var(--color-uv);
-  color: var(--color-ice);
+  color: #fff; /* ice on this purple is 4.3:1, too little for small type */
 }
 .r-btn--second .r-btn__face {
   background: var(--color-void);
@@ -190,8 +190,8 @@
   clip-path: none; /* the cut corners would cut the ring off */
 }
 .r-tick__mark {
+  display: grid;
   color: var(--color-void);
-  font: 700 15px/1 var(--font-ui);
 }
 .r-tick[data-error] .r-tick__box {
   box-shadow: inset 0 0 0 2px var(--color-hot);
@@ -218,7 +218,7 @@
   padding: 0 16px;
   font: 500 17px var(--font-ui);
   color: var(--color-ice);
-  background: #0e0e16;
+  background: var(--color-void);
   box-shadow: inset 0 0 0 2px #3a3a4a;
   clip-path: var(--cut);
 }
@@ -241,6 +241,10 @@
   color: var(--color-hot);
   display: flex;
   gap: 6px;
+}
+.r-field__error svg {
+  flex: none;
+  margin-top: 1px;
 }
 
 /* ---- Sheet ----------------------------------------------------------------------- */
@@ -424,6 +428,23 @@
   color: var(--color-hot);
   transform: translate(8px, -2px);
   clip-path: inset(58% 0 14% 0);
+}
+/* The second and third jolts tear the word somewhere else. */
+.r-glitch[data-on='2']::before {
+  transform: translate(9px, 1px);
+  clip-path: inset(34% 0 44% 0);
+}
+.r-glitch[data-on='2']::after {
+  transform: translate(-6px, -1px);
+  clip-path: inset(70% 0 6% 0);
+}
+.r-glitch[data-on='3']::before {
+  transform: translate(-10px, 0);
+  clip-path: inset(4% 0 76% 0);
+}
+.r-glitch[data-on='3']::after {
+  transform: translate(6px, 2px);
+  clip-path: inset(46% 0 30% 0);
 }
 
 /* ---- Skeleton -------------------------------------------------------------------------- */
@@ -677,7 +698,7 @@
     width: 76vw;
   }
   .r-goo__clip {
-    width: 28vw;
+    width: 29vw;
     top: 690px !important;
     right: auto !important;
   }
@@ -685,8 +706,8 @@
   .r-goo__clip:nth-of-type(2) { left: 36% !important; }
   .r-goo__clip:nth-of-type(3) { left: 68% !important; }
   .r-goo__clip span {
-    font-size: 12px;
-    word-break: break-all;
+    font-size: 14px;
+    overflow-wrap: anywhere;
   }
   .r-goo__score {
     font-size: 76px;

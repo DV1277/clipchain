@@ -1,11 +1,12 @@
 'use client'
 // Scene 3. The goo is loaded only once someone scrolls, touches or types, so it
 // never competes with the first screen. A real clip goes to /score in memory.
+import { WarningCircle } from '@phosphor-icons/react'
 import { useRouter } from 'next/navigation'
 import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react'
 import type { GooBox } from '@/goo/GooBox'
 import { setPendingFile } from '@/score/pending'
-import { FEED_CLIPS } from '@/stage/examples'
+import type { ExampleClip } from '@/stage/examples'
 import { Glitch } from '@/ui/Glitch'
 
 type Goo = typeof GooBox extends (props: infer P) => unknown ? ComponentType<P> : never
@@ -16,7 +17,7 @@ const WAKE = ['scroll', 'pointerdown', 'pointermove', 'keydown', 'focusin'] as c
 export function GooScene() {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
-  const [Box, setBox] = useState<Goo | null>(null)
+  const [goo, setGoo] = useState<{ Box: Goo; clips: ExampleClip[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export function GooScene() {
       if (asked) return
       asked = true
       stop()
-      import('@/goo/GooBox').then((m) => setBox(() => m.GooBox))
+      Promise.all([import('@/goo/GooBox'), import('@/stage/examples')]).then(([m, e]) => setGoo({ Box: m.GooBox, clips: e.FEED_CLIPS }))
     }
     const stop = () => WAKE.forEach((e) => removeEventListener(e, load))
     WAKE.forEach((e) => addEventListener(e, load, { passive: true }))
@@ -64,7 +65,7 @@ export function GooScene() {
         />
         {error ? (
           <p className="l-pick__error" role="alert">
-            <span aria-hidden>! </span>
+            <WarningCircle size={18} weight="bold" aria-hidden />
             {error}
           </p>
         ) : (
@@ -76,8 +77,8 @@ export function GooScene() {
 
   return (
     <div id="feed" className="l-feed">
-      {Box ? (
-        <Box clips={FEED_CLIPS} onFile={feed} heading={heading} />
+      {goo ? (
+        <goo.Box clips={goo.clips} onFile={feed} heading={heading} />
       ) : (
         <section
           className="r-goo"

@@ -6,9 +6,11 @@ import { ApiError, asyncRoute } from '../lib/errors.ts';
 import { isPlaceholderEmail, listWallets, signInMethods } from '../auth/accounts.ts';
 import { requireAccount } from '../auth/session.ts';
 import { claimView } from '../clips/view.ts';
+import { SHARE_HOLD_DAYS } from '../../../shared/watch.ts';
 
 const NOT_INCLUDED = [
-  'Videos and still pictures. They are deleted 30 days after upload, or sooner.',
+  'Anything we have to keep by law after a report. It is held apart from your account, and deleting the account does not delete it.',
+  `Videos and still pictures. They are deleted 30 days after upload, or sooner. One you have asked to share, and nobody has decided on yet, is kept up to ${SHARE_HOLD_DAYS} days longer.`,
   'Fingerprints: the hashes made from your videos to spot copies.',
   'Sign-in secrets: session cookies, passkey keys, and Google or Apple tokens.',
   'Scrambled network addresses used for limits. They are removed after about 2 days.',

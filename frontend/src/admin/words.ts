@@ -41,6 +41,7 @@ const ERRORS: Record<string, string> = {
   under_review: 'A report about this clip is open. Decide the report first.',
   video_gone: 'The video has been deleted, so this can’t be approved.',
   no_clip: 'This report matched no clip, so there is nothing to take down.',
+  not_child_safety: 'Only a child-safety report can be marked as reported to NCMEC.',
   not_in_a_queue: 'This clip is no longer waiting on a decision, so its video can’t be opened.',
   not_found: 'That is no longer there. Reload the queue.',
   rate_limited: 'Too many requests this hour. Wait a few minutes, then try again.',

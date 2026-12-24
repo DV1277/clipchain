@@ -196,7 +196,7 @@
   font: 500 17px var(--font-ui);
   color: var(--color-ice);
   caret-color: var(--color-tox);
-  background: #07070c;
+  background: var(--color-void);
   box-shadow: inset 0 0 0 2px #3a3a4a;
   clip-path: var(--cut);
 }

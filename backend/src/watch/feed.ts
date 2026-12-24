@@ -36,27 +36,23 @@ function spread<T extends { person: string }>(rows: T[]): T[] {
   }
 }
 
-// Who posted a share.
-const PERSON = `COALESCE('u:' || c.user_id, 'e:' || c.example_credit, 'c:' || c.id::text)`;
-const RANK = 'COALESCE(s.rank_x10, -1)';
-const ORDER = {
-  newest: 's.live_at DESC, s.public_id',
-  rarest: `${RANK} DESC, s.live_at DESC, s.public_id`,
-};
+// Who posted a share. An example counts as nobody: each is its own, so a feed
+// filled from one source is not held back by the rule for real people.
+const PERSON = `CASE WHEN c.is_example OR c.user_id IS NULL THEN 'c:' || c.id::text ELSE 'u:' || c.user_id END`;
+// The only order. No order may follow from the scores: it would show which clips
+// beat which before anyone has guessed.
+const ORDER = 's.live_at DESC, s.public_id';
 const AHEAD = 3 * PAGE; // how many clips are read at a time
 
 // A share and its place in the order. The time is kept as text, which keeps its
 // microseconds.
-interface Mark { id: string; person: string; at: string; rank: number }
-const MARK = `s.public_id AS id, ${PERSON} AS person, s.live_at::text AS at, ${RANK} AS rank`;
+interface Mark { id: string; person: string; at: string }
+const MARK = `s.public_id AS id, ${PERSON} AS person, s.live_at::text AS at`;
 
 // "Comes after `mark`" as SQL. `add` takes a value and gives its placeholder.
-function after(sort: FeedSort, mark: Mark, add: (value: unknown) => string): string {
+function after(mark: Mark, add: (value: unknown) => string): string {
   const at = `${add(mark.at)}::timestamptz`;
-  const later = `(s.live_at < ${at} OR (s.live_at = ${at} AND s.public_id > ${add(mark.id)}::uuid))`;
-  if (sort === 'newest') return later;
-  const rank = `${add(mark.rank)}::int`;
-  return `(${RANK} < ${rank} OR (${RANK} = ${rank} AND ${later}))`;
+  return `(s.live_at < ${at} OR (s.live_at = ${at} AND s.public_id > ${add(mark.id)}::uuid))`;
 }
 
 // Where a reader is. Every clip up to `frontier` has been shown, except those of
@@ -106,8 +102,7 @@ function walk(find, start: Place) {
 }
 
 // The cursor names clips by their watch ids and says when the first page was
-// read. It holds no score: in "rarest" order that would give one away. Usually
-// it is the last clip and the time; when someone's clips are waiting, also how
+// read. It holds no score. Usually it is the last clip and the time; when someone's clips are waiting, also how
 // far the feed has been read and where their wait began.
 interface Cursor { last: string; frontier: string; held: string | null; asOf: Date }
 const encodeCursor = ({ last, frontier, held }: Place, asOf: Date) => Buffer.from(JSON.stringify(
@@ -165,7 +160,7 @@ function createFeed({ db, files, clock }) {
   }
 
   async function page(query, userId: string | null): Promise<FeedResponse> {
-    const sort = oneOf(query.sort ?? 'newest', 'sort', ['newest', 'rarest']) as FeedSort;
+    if (query.sort !== undefined) oneOf(query.sort, 'sort', ['newest'] satisfies FeedSort[]);
     const kind = query.kind === undefined ? null : oneOf(query.kind, 'kind', CATEGORIES);
     const cursor = query.cursor === undefined ? null : decodeCursor(query.cursor);
     const asOf = cursor?.asOf ?? clock();
@@ -177,13 +172,13 @@ function createFeed({ db, files, clock }) {
       const params: unknown[] = [asOf, kind];
       const add = (value: unknown) => `$${params.push(value)}`;
       let where = `${VISIBLE} AND s.live_at <= $1 AND ($2::text IS NULL OR c.category = $2)`;
-      if (want.after) where += ` AND ${after(sort, want.after, add)}`;
-      if (want.before) where += ` AND NOT ${after(sort, want.before, add)} AND s.public_id <> ${add(want.before.id)}::uuid`;
+      if (want.after) where += ` AND ${after(want.after, add)}`;
+      if (want.before) where += ` AND NOT ${after(want.before, add)} AND s.public_id <> ${add(want.before.id)}::uuid`;
       if (want.person !== undefined) where += ` AND ${PERSON} = ${add(want.person)}`;
       if (want.notPerson !== undefined) where += ` AND ${PERSON} <> ${add(want.notPerson)}`;
       const { rows } = await db.query(
         `SELECT ${MARK} FROM shares s JOIN clips c ON c.id = s.clip_id
-         WHERE ${where} ORDER BY ${ORDER[sort]} LIMIT ${add(want.limit)}`,
+         WHERE ${where} ORDER BY ${ORDER} LIMIT ${add(want.limit)}`,
         params,
       );
       return rows as Mark[];

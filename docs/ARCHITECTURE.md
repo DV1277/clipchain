@@ -147,7 +147,8 @@ A clip that belongs to an account can only be uploaded to, scored and pictured b
 | `app_settings` | The random salt used to hash IP addresses |
 | `shares` | One per shared clip: state, title, place, the copy's file names, who decided |
 | `calls` | One guess per person per clip |
-| `reports` | Ticket, clip, reason, details, contact, due time, state |
+| `reports` | Ticket, clip, reason, details, contact, copyright notice, due time, state, and for NCMEC the report number and how long to keep |
+| `preservations` | Clips held for child safety: the copies of their files, and the record taken when reported |
 | `audit_log` | Who did what, and when. Add only |
 | `request_limits` | Hourly request counts per limit and hashed IP address, shared by every server |
 
@@ -161,7 +162,7 @@ The public feed, in `backend/src/watch/`, off until `SHARING_OPEN` and `WATCH_OP
 stateDiagram-v2
   [*] --> asked: owner asks
   asked --> live: person approves, then the copy is made
-  asked --> refused: person refuses
+  asked --> refused: person refuses, or nobody decides in time
   live --> asked: urgent report, hidden
   live --> taken_down: owner or admin
   refused --> asked: owner asks again
@@ -173,7 +174,17 @@ stateDiagram-v2
 3. The private copy lets a hidden clip be restored after the original is deleted (30 days). Taking a clip down deletes both copies.
 4. Every 10 minutes the worker sweeps: it deletes files that should be gone and queues copies that have no job.
 
-The feed lists `live` shares, newest or rarest first, never two in a row from one person. It is read from the database a page at a time: the cursor names the last clip shown and, when one person's clips are waiting their turn, how far it has read and where their wait began, all by watch ID. Items carry their own ID, not the clip's. An urgent report hides the clip; keeping it brings it back, and taking it down stops it being shared again or paid. Hiding, keeping, approving and going live each lock the clip's row before deciding (`backend/src/watch/lock.ts`).
+**Waiting requests and retention.** A clip that is waiting to go into Watch for the first time keeps its original up to `SHARE_HOLD_DAYS` (7, in `shared/watch.ts`) past `delete_after`. After that the original is deleted as usual. A request nobody has decided by then is closed as `refused`, decided by `system`, with the reason (`backend/src/clips/retention.ts`).
+
+The feed lists `live` shares, newest first, never two in a row from one person. Examples do not count as a person, so any number of them can follow one another. There is no order by score: it would show which clips beat which before a guess. It is read from the database a page at a time: the cursor names the last clip shown and, when one person's clips are waiting their turn, how far it has read and where their wait began, all by watch ID. Items carry their own ID, not the clip's. Hiding, keeping, approving and going live each lock the clip's row before deciding (`backend/src/watch/lock.ts`).
+
+**Urgent reports.** Intimate-image and child-safety reports hide the clip at once: from Watch, and its result page (`/clip/[id]`, its data and its share picture) from everyone but the owner. Keeping or closing brings both back once no other such report is hiding the clip. Once a person has **kept** a clip against an intimate-image report, a later one still gets a ticket, a 48 hour deadline and the top of the queue, but hides nothing (`reports.after_keep`). A child-safety report always hides, kept before or not. Closing a report gives no such protection.
+
+**Take downs.** An admin's take down, for any reason, stops the clip being shared again or paid, and hides its result page from everyone but the owner for good (`backend/src/watch/hidden.ts`).
+
+**Child safety.** A clip with an open child-safety report is held: deleting it or the account is refused, retention skips it, and its files are copied under `preserved/`. The admin action **Reported to NCMEC** takes the clip out for good, moves the files under `preserved/`, records the clip and account in `preservations` and sets `reports.preserve_until` a year ahead. The retention job deletes both when that passes (`backend/src/watch/preserve.ts`, [MODERATION.md](MODERATION.md)).
+
+**Report details.** A year after a report is closed, the retention job deletes its contact details and free text, and keeps the ticket, clip ID, category, dates and outcome.
 
 **Flashing.** While scoring, and again on the copy if that was missed, the worker looks for more than three large brightness swings in any second over at least an eighth of the picture, and sets `clips.flashes`.
 

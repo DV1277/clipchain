@@ -98,7 +98,7 @@
   border-radius: 0;
   font-size: 16px;
   color: var(--color-ice);
-  background: #0a0a10;
+  background: var(--color-void);
   box-shadow: inset 0 0 0 2px #3a3a4a;
   clip-path: var(--cut);
   text-overflow: ellipsis;

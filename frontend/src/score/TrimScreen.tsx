@@ -99,7 +99,7 @@ export function TrimScreen({ picked, maxSeconds, error, onFeed, onChange }: Prop
             }}
             error={tickError}
           >
-            <b>I filmed this and I’m 18+.</b> AI services (Google, TwelveLabs) watch it. Private. Gone in 30 days.
+            <b>I filmed this and I’m 18+.</b> AI services (Google, TwelveLabs) watch it. Private. Deleted after 30 days unless you share it or the law requires us to keep it.
           </TickBox>
           {error && (
             <p role="alert" className="pick__error">

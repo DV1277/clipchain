@@ -93,12 +93,14 @@ html:has(.s-page) body {
   }
 }
 @media (max-width: 560px) {
+  /* Tight on purpose: the name at 14px has to fit beside three buttons. */
   .s-bar {
-    gap: 8px;
+    gap: 6px;
+    padding: 0 12px;
   }
   .s-logo {
-    gap: 7px;
-    font-size: 11.5px;
+    gap: 6px;
+    font-size: 14px;
   }
   .s-logo img {
     width: 30px;
@@ -113,6 +115,7 @@ html:has(.s-page) body {
     justify-content: center;
     gap: 0;
     width: 36px;
+    padding: 0;
   }
   .s-tools .r-sound i:not([data-on]) b:nth-child(odd) {
     height: 8px;
@@ -124,7 +127,7 @@ html:has(.s-page) body {
     width: 36px;
   }
   .s-bar .s-drop .r-btn__face {
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: 14px;
     letter-spacing: 0.02em;
   }
@@ -301,6 +304,11 @@ html:has(.s-page) body {
 .l-pick .l-pick__error {
   color: var(--color-hot);
   font-weight: 600;
+}
+.l-pick__error svg {
+  display: inline;
+  margin-right: 6px;
+  vertical-align: -3px;
 }
 
 /* ---- 4. One clip, one block -------------------------------------------------- */

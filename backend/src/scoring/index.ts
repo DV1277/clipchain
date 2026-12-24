@@ -11,7 +11,9 @@ import config from '../config.ts';
 // Scores one clip. A failure becomes an outcome that does not pay, except one:
 // a copy that ran out of time, or was killed by the host, throws, because it says
 // nothing about the video and the pipeline tries again. `deps` exists so tests can replace the models.
-type Deps = { prepare?: typeof prepareClip; gemini?: typeof askGemini; twelvelabs?: typeof askTwelveLabs };
+type Deps =
+  | { prepare?: typeof prepareClip; gemini?: typeof askGemini; twelvelabs?: typeof askTwelveLabs }
+  | ReturnType<typeof fakeModels>;
 type Job = { filePath: string; declaredCategory?: string | null; onStage?: (stage: string, state: string) => unknown };
 
 // ---- the fake, for running the whole flow locally (ANALYZER=fake) -------------

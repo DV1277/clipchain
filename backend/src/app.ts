@@ -27,6 +27,7 @@ import reportRoutes from './routes/reports.ts';
 import adminRoutes from './routes/admin.ts';
 import mediaRoutes from './routes/media.ts';
 import { createWatchFiles } from './watch/files.ts';
+import { createPreservation } from './watch/preserve.ts';
 import { createShares } from './watch/shares.ts';
 import { createFeed } from './watch/feed.ts';
 import { createReports } from './watch/reports.ts';
@@ -101,7 +102,7 @@ function createApp({
   // Checked first, so nothing else can fail before this does.
   if (testUserHeader && config.env !== 'test') throw new Error('testUserHeader is for tests only.');
   const shared ={ config, db, storage, analyzer, driver: payoutDriver, clock, logger };
-  const files = createWatchFiles({ db, storage, config, logger, ...watchOptions });
+  const files = createWatchFiles({ db, storage, config, logger, clock, ...watchOptions });
   // In tests (pollMs 0) it sends only when drain() is called.
   const notifier = createNotifier({ ...shared, send: pushSend, pollMs: (pipelineOptions as { pollMs?: number }).pollMs === 0 ? 0 : undefined });
   const services = {
@@ -125,12 +126,13 @@ function createApp({
     },
   });
   const shares = createShares({ ...shared, files, pipeline: services.pipeline });
+  const preservation = createPreservation(shared);
   const watch = {
     files,
     shares,
     feed: createFeed({ db, files, clock }),
-    reports: createReports({ db, shares, files, clock }),
-    admin: createAdmin({ ...shared, files, shares, pipeline: services.pipeline }),
+    reports: createReports({ db, shares, files, preservation, clock, logger }),
+    admin: createAdmin({ ...shared, files, shares, preservation, pipeline: services.pipeline }),
   };
   const context = {
     ...shared, ...services, ...watch, auth, sessions, hashIp, submitters: createSubmitterKeys(db),

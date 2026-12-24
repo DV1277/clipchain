@@ -23,7 +23,7 @@ Two AI models judge the clip independently. A score is only automatic when they 
 - Phone first: film, then score from the camera roll. Desktop is for browsing, sharing and review.
 - Installable as a web app on Android and iPhone. iPhone web apps cannot connect wallet apps directly and do not share storage with Safari.
 - Sign-in is wallet first (Phantom, Solflare), with Google, Apple, email code and passkey beside it. A wallet is only required to claim.
-- Clips are private by default and deleted after 30 days. Sharing to the public feed is opt-in and approved by a person first.
+- Clips are private by default and deleted after 30 days unless the owner shares them or the law requires them to be kept. Sharing to the public feed is opt-in and approved by a person first.
 - Runs on Solana devnet only. Payouts are test SOL with no cash value.
 
 ## Capabilities and Constraints

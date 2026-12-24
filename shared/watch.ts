@@ -40,6 +40,13 @@ export interface WatchConfig {
 
 export type ShareState = 'asked' | 'live' | 'refused' | 'taken_down'
 
+/**
+ * While a request to share is waiting, the original is kept up to this many days
+ * past its usual deletion. Still undecided then, it is deleted and the request
+ * is closed.
+ */
+export const SHARE_HOLD_DAYS = 7
+
 /** What the owner of a clip sees about sharing it. */
 export interface ShareStatus {
   clipId: string
@@ -52,6 +59,8 @@ export interface ShareStatus {
   place: string | null
   /** Why it was refused, when state is 'refused'. */
   reason: string | null
+  /** state 'refused' because nobody decided in time, not by a person's choice. */
+  timedOut: boolean
   requestedAt: string
   liveAt: string | null
   /** The id it has in Watch. */
@@ -94,7 +103,8 @@ export interface ShareRequest {
 
 // ---------------------------------------------------------------- feed --------
 
-export type FeedSort = 'newest' | 'rarest'
+/** No order may follow from the scores, or it would give guesses away. */
+export type FeedSort = 'newest'
 export type CallLevel = 'rare' | 'seen'
 
 /** Once 10 people have called a clip, how they called it (yours included). */
@@ -136,9 +146,10 @@ export interface FeedItem {
 }
 
 /**
- * GET /api/feed?cursor&sort=newest|rarest&kind=<category>. 10 at a time, never
- * two in a row from one person. Send the same sort and kind with a cursor. A
- * takedown between pages can shift things, so drop repeats by watchId.
+ * GET /api/feed?cursor&sort=newest&kind=<category>. 10 at a time, never two in
+ * a row from one person (examples do not count: they are nobody's). Send the
+ * same kind with a cursor. A takedown between pages can shift things, so drop
+ * repeats by watchId.
  */
 export interface FeedResponse {
   items: FeedItem[]
@@ -157,9 +168,45 @@ export interface CallRequest {
 
 export const REPORT_REASONS = ['intimate_image', 'child_safety', 'copyright', 'privacy', 'violence_danger', 'other'] as const
 export type ReportReason = (typeof REPORT_REASONS)[number]
-/** These hide the clip at once and are due in 48 hours. The rest in 7 days. */
+/**
+ * These hide the clip and its result page at once and are due in 48 hours. The
+ * rest in 7 days. Once a person has kept a clip against an intimate-image
+ * report, another one is still due in 48 hours but hides nothing. A
+ * child-safety report always hides.
+ */
 export const URGENT_REASONS: readonly ReportReason[] = ['intimate_image', 'child_safety']
 export type ReportState = 'open' | 'taken_down' | 'kept' | 'closed'
+
+/**
+ * How long a reported child-safety clip's files are kept after an admin reports
+ * it to NCMEC: 18 U.S.C. 2258A(h), as amended by the REPORT Act of 2024, sets
+ * one year. TO BE CONFIRMED WITH THE LAWYER.
+ */
+export const PRESERVATION_YEARS = 1
+
+/**
+ * How long after a report is closed its contact details and free text are
+ * deleted. TO BE CONFIRMED WITH THE LAWYER.
+ */
+export const REPORT_DETAILS_YEARS = 1
+
+/** What a copyright report has to hold (17 U.S.C. 512(c)(3)(A)). The material
+ *  complained of is the report's own `clip`. */
+export interface CopyrightClaim {
+  /** The electronic signature: the full name, typed. */
+  signature: string // up to 100 characters
+  /** Which copyrighted work it is. */
+  work: string // up to 2000
+  name: string // up to 200
+  address: string // postal, up to 500
+  phone: string // up to 40
+  email: string // up to 200
+  /** A good faith belief that the use is not allowed by the owner, their agent or the law. */
+  goodFaith: true
+  /** The information is accurate and, under penalty of perjury, the sender is
+   *  the owner or may act for the owner. */
+  accurate: true
+}
 
 /** POST /api/reports, no account needed. 201 is ReportStatus. */
 export interface ReportRequest {
@@ -168,6 +215,8 @@ export interface ReportRequest {
   reason: ReportReason
   details: string // 1 to 2000 characters
   contact?: string | null // up to 200 characters
+  /** Required when reason is 'copyright', ignored otherwise. */
+  copyright?: CopyrightClaim
 }
 
 /** GET /api/reports/:ticket. Holds nothing personal. */
@@ -181,6 +230,8 @@ export interface ReportStatus {
   /** False when the link or id given matched no clip, so an urgent report has
    *  hidden nothing yet: check it and report again with the clip's own link. */
   matched: boolean
+  /** This report hid the clip when it arrived. */
+  hidClip: boolean
 }
 
 // --------------------------------------------------------------- admin --------
@@ -248,7 +299,8 @@ export interface SharingRequest {
   /** An earlier approval whose copy could not be made. */
   copyError: string | null
   videoAvailable: boolean
-  /** When the original is deleted: after this it cannot be approved. */
+  /** When the request is closed and the original deleted, if it is not live by
+   *  then. Null for a clip that has been live before. */
   videoDeletedAfter: string | null
 }
 export interface SharingResponse {
@@ -268,6 +320,8 @@ export interface AdminReport extends ReportStatus {
   url: string | null
   details: string
   contact: string | null
+  /** Copyright reports only. */
+  copyright: CopyrightClaim | null
   secondsLeft: number // negative when overdue
   share: ShareStatus | null
 }
@@ -275,10 +329,16 @@ export interface ReportsResponse {
   reports: AdminReport[]
 }
 
-/** POST /api/admin/reports/:ticket. 'keep' needs a note. 200 is ReportStatus. */
+/**
+ * POST /api/admin/reports/:ticket. 'keep' needs a note. 200 is ReportStatus.
+ * 'report_ncmec' is for child-safety reports: it removes the clip and keeps its
+ * files apart for PRESERVATION_YEARS. It needs `cybertipReport`, the number
+ * NCMEC gave. The public ticket then reads as 'taken_down'.
+ */
 export interface ReportDecision {
-  action: 'take_down' | 'keep' | 'close'
+  action: 'take_down' | 'keep' | 'close' | 'report_ncmec'
   note?: string
+  cybertipReport?: string // up to 100 characters
 }
 
 /** GET /api/admin/clips/:id/video. Use `url` as it is in a <video>. */

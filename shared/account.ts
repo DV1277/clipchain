@@ -27,6 +27,7 @@ export interface AuthErrorBody {
 export type AccountErrorCode =
   | 'invalid_request' // 400
   | 'invalid_id' // 400
+  | 'delete_unavailable' // 409  this clip or account cannot be deleted for now
   | 'invalid_message' // 400  the signed text is not the one the server issued
   | 'wrong_domain' // 400
   | 'wrong_network' // 400

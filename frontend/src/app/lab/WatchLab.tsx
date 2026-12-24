@@ -72,6 +72,7 @@ const share = (state: ShareStatus['state'], over: Partial<ShareStatus> = {}): Sh
   title: 'Waterspout forming off the pier',
   place: null,
   reason: null,
+  timedOut: false,
   requestedAt: '2026-01-01T00:00:00.000Z',
   liveAt: null,
   watchId: '00000000-0000-4000-8000-000000000001',

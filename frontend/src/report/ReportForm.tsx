@@ -1,11 +1,13 @@
 'use client'
 // Reporting a clip. No account needed. What is typed stays put if sending fails.
+import { WarningCircle } from '@phosphor-icons/react'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { ReportReason, ReportRequest, ReportStatus } from '@shared/watch.ts'
 import { ApiError, request } from '@/score/api'
 import { TextField } from '@/ui/TextField'
 import { ChildHelp } from './ChildHelp'
+import { claimErrors, claimOf, CopyrightFields, EMPTY_CLAIM, type ClaimDraft, type ClaimField } from './CopyrightFields'
 import { isUrgent, REASON_CHOICES, when } from './words'
 
 const FAILURES: Record<string, string> = {
@@ -14,7 +16,9 @@ const FAILURES: Record<string, string> = {
 }
 const FAILED = 'The report didn’t send. Try again. What you typed is still here.'
 
-type Field = 'reason' | 'clip' | 'details'
+type Field = 'reason' | 'clip' | 'details' | ClaimField
+/** In the order they appear, so the first one missing gets the focus. */
+const ORDER: Field[] = ['reason', 'clip', 'details', 'work', 'name', 'address', 'phone', 'email', 'goodFaith', 'accurate', 'signature']
 
 export interface FormStart {
   reason?: ReportReason
@@ -33,6 +37,7 @@ export function ReportForm({ prefill = '', start = {}, submit = send }: { prefil
   const [clip, setClip] = useState(start.clip ?? prefill)
   const [details, setDetails] = useState(start.details ?? '')
   const [contact, setContact] = useState('')
+  const [claim, setClaim] = useState<ClaimDraft>(EMPTY_CLAIM)
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>(start.errors ?? {})
   const [failure, setFailure] = useState(start.failure ? (FAILURES[start.failure] ?? FAILED) : null)
   const [busy, setBusy] = useState(start.busy ?? false)
@@ -46,6 +51,7 @@ export function ReportForm({ prefill = '', start = {}, submit = send }: { prefil
     setClip('')
     setDetails('')
     setContact('')
+    setClaim(EMPTY_CLAIM)
   }
 
   const onSubmit = async (e: FormEvent) => {
@@ -55,14 +61,23 @@ export function ReportForm({ prefill = '', start = {}, submit = send }: { prefil
       ...(!reason && { reason: 'Choose what is wrong.' }),
       ...(!clip.trim() && { clip: 'Paste a link to the clip.' }),
       ...(!details.trim() && { details: 'Tell us what is wrong.' }),
+      ...(reason === 'copyright' && claimErrors(claim)),
     }
     setErrors(missing)
     setFailure(null)
-    const first = (['reason', 'clip', 'details'] as const).find((f) => missing[f])
-    if (first) return form.current?.querySelector<HTMLElement>(`[data-field="${first}"] :is(input, textarea)`)?.focus()
+    const first = ORDER.find((f) => missing[f])
+    if (first) return form.current?.querySelector<HTMLElement>(`[data-field="${first}"] :is(input, textarea, button)`)?.focus()
     setBusy(true)
     try {
-      setSent(await submit({ clip: clip.trim(), reason: reason!, details: details.trim(), contact: contact.trim() || null }))
+      setSent(
+        await submit({
+          clip: clip.trim(),
+          reason: reason!,
+          details: details.trim(),
+          // A copyright report carries its contact details in the claim.
+          ...(reason === 'copyright' ? { copyright: claimOf(claim) } : { contact: contact.trim() || null }),
+        }),
+      )
     } catch (err) {
       setFailure((err instanceof ApiError && FAILURES[err.code]) || FAILED)
     } finally {
@@ -85,14 +100,19 @@ export function ReportForm({ prefill = '', start = {}, submit = send }: { prefil
           ))}
           {errors.reason && (
             <p id={`${id}reason-error`} className="r-field__error">
-              <span aria-hidden>!</span>
+              <WarningCircle size={18} weight="bold" aria-hidden />
               {errors.reason}
             </p>
           )}
         </fieldset>
 
         <div aria-live="polite" className="rep__notes">
-          {reason && isUrgent(reason) && <p className="s-callout">When you send this, the clip is hidden from Watch at once if your link matches one there. A person reviews it within 48 hours.</p>}
+          {reason && isUrgent(reason) && (
+            <p className="s-callout">
+              When you send this, a clip your link matches is hidden at once, from Watch and from its result page.
+              {reason === 'intimate_image' && ' If a person has already checked that clip for the same reason and kept it, it stays up while they check again.'} A person reviews it within 48 hours.
+            </p>
+          )}
           {reason === 'child_safety' && <ChildHelp />}
         </div>
       </div>
@@ -129,13 +149,17 @@ export function ReportForm({ prefill = '', start = {}, submit = send }: { prefil
         </p>
         {errors.details && (
           <p id={`${id}error`} className="r-field__error">
-            <span aria-hidden>!</span>
+            <WarningCircle size={18} weight="bold" aria-hidden />
             {errors.details}
           </p>
         )}
       </div>
 
-      <TextField label="How to reach you (optional)" value={contact} onChange={setContact} maxLength={200} hint="An email or handle. Only the person who reviews reports sees it." />
+      {reason === 'copyright' ? (
+        <CopyrightFields claim={claim} onChange={setClaim} errors={errors} />
+      ) : (
+        <TextField label="How to reach you (optional)" value={contact} onChange={setContact} maxLength={200} hint="An email or handle. Only the person who reviews reports sees it." />
+      )}
 
       <p className="r-field__error" role="alert">
         {failure}
@@ -178,9 +202,11 @@ function Sent({ report, onAgain, focus }: { report: ReportStatus; onAgain: () =>
       <p>
         {!report.matched
           ? `We couldn't match that link to a clip, so nothing was hidden. A person still reads your report by ${when(report.dueAt)}. If you can, report again with the link from the clip's page.`
-          : isUrgent(report.reason)
-            ? `We found the clip and hid it from Watch. A person reviews it by ${when(report.dueAt)}.`
-            : `A person reviews it by ${when(report.dueAt)}.`}
+          : report.hidClip
+            ? `We found the clip and hid it. A person reviews it by ${when(report.dueAt)}.`
+            : isUrgent(report.reason)
+              ? `We found the clip. A person has kept it after this kind of report before, so it stays up while they check again. They review it by ${when(report.dueAt)}.`
+              : `A person reviews it by ${when(report.dueAt)}.`}
       </p>
       {report.reason === 'child_safety' && <ChildHelp />}
       <p className="rep__after">

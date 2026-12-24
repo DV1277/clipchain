@@ -5,20 +5,22 @@
 import type {
   AdminQueues, AdminReport, HeldClip, ReportStatus, SharingRequest,
 } from '../../../shared/watch.ts';
-import { URGENT_REASONS } from '../../../shared/watch.ts';
+import { SHARE_HOLD_DAYS, URGENT_REASONS } from '../../../shared/watch.ts';
 import { ApiError } from '../lib/errors.ts';
 import { invalid, oneOf, text } from '../lib/validate.ts';
 import { createReview } from '../clips/review.ts';
+import { DAY_MS } from '../clips/retention.ts';
 import { similarity, NEAR_DUPLICATE_THRESHOLD } from '../scoring/fingerprint.ts';
 import { record } from './audit.ts';
 import { shareStatus } from './shares.ts';
 import { lockClip } from './lock.ts';
+import { preserveUntil } from './preserve.ts';
 import { TICKET, reportStatus } from './reports.ts';
 
 const URGENT = [...URGENT_REASONS];
 const iso = (value) => (value ? new Date(value).toISOString() : null);
 
-function createAdmin({ db, storage, config, analyzer, files, shares, pipeline, clock }) {
+function createAdmin({ db, storage, config, analyzer, files, shares, preservation, pipeline, clock, logger }) {
   const matcher = {
     similarity: analyzer.similarity ?? similarity,
     threshold: analyzer.NEAR_DUPLICATE_THRESHOLD ?? NEAR_DUPLICATE_THRESHOLD,
@@ -89,7 +91,8 @@ function createAdmin({ db, storage, config, analyzer, files, shares, pipeline, c
       underReview: Boolean(row.watch_hidden_at),
       copyError: row.copy_error,
       videoAvailable: !row.storage_deleted_at || Boolean(row.video_key),
-      videoDeletedAfter: row.video_key ? null : iso(row.delete_after),
+      // A clip that has never been live is closed, and its video deleted, then.
+      videoDeletedAfter: row.live_at ? null : iso(new Date(row.delete_after).getTime() + SHARE_HOLD_DAYS * DAY_MS),
     }));
   }
 
@@ -112,42 +115,109 @@ function createAdmin({ db, storage, config, analyzer, files, shares, pipeline, c
         url: row.url,
         details: row.details,
         contact: row.contact,
+        copyright: row.copyright,
         secondsLeft: Math.floor((new Date(row.due_at).getTime() - now) / 1000),
         share: share ? shareStatus(share) : null,
       };
     });
   }
 
+  // The clip as it stood when it was reported to NCMEC, with what says whose it
+  // is. Held apart from the account, which may be deleted afterwards. TO BE
+  // CONFIRMED WITH THE LAWYER: what has to be in it (18 U.S.C. 2258A(h)).
+  async function snapshot(tx, clipId: string) {
+    const { rows: [clip] } = await tx.query('SELECT * FROM clips WHERE id = $1', [clipId]);
+    const { rows: [share] } = await tx.query('SELECT * FROM shares WHERE clip_id = $1', [clipId]);
+    const { rows: [user] } = await tx.query('SELECT id, handle, email, name, created_at FROM users WHERE id = $1', [clip.user_id]);
+    const { rows: wallets } = await tx.query('SELECT address FROM wallets WHERE user_id = $1', [clip.user_id]);
+    return {
+      clip,
+      share: share ?? null,
+      account: user ? { ...user, wallets: wallets.map((wallet) => wallet.address) } : null,
+    };
+  }
+
+  function checkNcmec(report) {
+    if (report.reason !== 'child_safety') {
+      throw new ApiError(409, 'not_child_safety', 'Only a child-safety report can be marked as reported to NCMEC.');
+    }
+    if (!report.clip_id) {
+      throw new ApiError(409, 'no_clip', 'This report matched no clip. Report the clip by its link, then use that report.');
+    }
+  }
+
   // take_down: the clip leaves Watch for good, with every open report about it.
+  // report_ncmec: the same, and its files and record are kept apart for a year.
   // keep and close: this report is finished, and a hidden clip comes back once
-  // no urgent report about it is open.
+  // no urgent report that hid it is open. Only keep also stops later reports of
+  // the same reason from hiding it, child safety excepted (watch/reports.ts).
   async function decideReport(adminId: string, ticket: string, input): Promise<ReportStatus> {
-    const action = oneOf(input.action, 'action', ['take_down', 'keep', 'close']);
+    const action = oneOf(input.action, 'action', ['take_down', 'keep', 'close', 'report_ncmec']);
     const note = text(input.note, 'note', { max: 500, required: action === 'keep' });
+    const ncmec = action === 'report_ncmec';
+    const cybertip = ncmec
+      ? text(input.cybertipReport, 'The CyberTipline report number', { max: 100, required: true })
+      : null;
     const given = String(ticket).toUpperCase();
     if (!TICKET.test(given)) throw invalid('That is not a ticket number.');
 
-    const done = await db.transaction(async (tx) => {
-      const { rows: [report] } = await tx.query('SELECT * FROM reports WHERE ticket = $1 FOR UPDATE', [given]);
+    const open = async (conn, lockRow = '') => {
+      const { rows: [report] } = await conn.query(`SELECT * FROM reports WHERE ticket = $1 ${lockRow}`, [given]);
       if (!report) throw new ApiError(404, 'not_found', 'There is no report with that ticket number.');
       if (report.state !== 'open') throw new ApiError(409, 'already_decided', 'This report has already been decided.');
+      return report;
+    };
+    // The files are copied before anything is recorded: if that fails, the
+    // report stays open and the clip stays held.
+    if (ncmec) {
+      const report = await open(db);
+      checkNcmec(report);
+      await preservation.save(report.clip_id);
+    }
+
+    const done = await db.transaction(async (tx) => {
+      const report = await open(tx, 'FOR UPDATE');
+      if (ncmec) checkNcmec(report);
       if (action === 'take_down' && !report.clip_id) {
         throw new ApiError(409, 'no_clip', 'This report matched no clip. Report the clip by its link, then take it down.');
       }
       const now = clock();
-      const state = { take_down: 'taken_down', keep: 'kept', close: 'closed' }[action];
-      await tx.query(
-        `UPDATE reports SET state = $2, note = $3, decided_by = $4, decided_at = $5
-         WHERE ticket = $1 OR ($6::uuid IS NOT NULL AND clip_id = $6::uuid AND state = 'open')`,
-        [given, state, note, adminId, now, action === 'take_down' ? report.clip_id : null],
-      );
-      await record(tx, { actor: adminId, action: `report_${action}`, target: given, at: now, detail: note });
+      const decided = [note, adminId, now];
+      if (ncmec) {
+        await tx.query(
+          `UPDATE reports SET state = 'reported', note = $2, decided_by = $3, decided_at = $4, cybertip_report = $5,
+             preserve_until = $6
+           WHERE clip_id = $1 AND reason = 'child_safety' AND state = 'open'`,
+          [report.clip_id, ...decided, cybertip, preserveUntil(now)]);
+        await tx.query(
+          `UPDATE reports SET state = 'taken_down', note = $2, decided_by = $3, decided_at = $4 WHERE clip_id = $1 AND state = 'open'`,
+          [report.clip_id, ...decided]);
+        await tx.query('UPDATE preservations SET record = $2::jsonb WHERE clip_id = $1',
+          [report.clip_id, JSON.stringify(await snapshot(tx, report.clip_id))]);
+      } else {
+        const state = { take_down: 'taken_down', keep: 'kept', close: 'closed' }[action];
+        // A take down closes the other open reports about the clip too, but a
+        // child-safety one only when it was a child-safety report that was
+        // decided: closing it ends the hold on the files, which is its own call.
+        await tx.query(
+          `UPDATE reports SET state = $2, note = $3, decided_by = $4, decided_at = $5
+           WHERE ticket = $1 OR ($6::uuid IS NOT NULL AND clip_id = $6::uuid AND state = 'open'
+             AND (reason <> 'child_safety' OR $7::boolean))`,
+          [given, state, ...decided, action === 'take_down' ? report.clip_id : null, report.reason === 'child_safety'],
+        );
+      }
+      await record(tx, {
+        actor: adminId, action: `report_${ncmec ? 'ncmec' : action}`, target: given, at: now,
+        detail: ncmec ? `CyberTipline report ${cybertip}` : note,
+      });
 
       let restore = false;
-      if (report.clip_id && action === 'take_down') {
+      if (report.clip_id && (action === 'take_down' || ncmec)) {
         await tx.query(
           `UPDATE clips SET watch_blocked_at = COALESCE(watch_blocked_at, $2), watch_hidden_at = COALESCE(watch_hidden_at, $2) WHERE id = $1`,
           [report.clip_id, now]);
+        // Nobody is shown the still frame of a reported clip again.
+        if (ncmec) await tx.query('UPDATE clips SET still_key = NULL WHERE id = $1', [report.clip_id]);
       } else if (report.clip_id) {
         // Locked first, so the subquery below starts after any urgent report
         // that is hiding this clip has committed, and sees it (see lockClip).
@@ -155,7 +225,8 @@ function createAdmin({ db, storage, config, analyzer, files, shares, pipeline, c
         const { rows } = await tx.query(
           `UPDATE clips SET watch_hidden_at = NULL
            WHERE id = $1 AND watch_hidden_at IS NOT NULL AND watch_blocked_at IS NULL
-             AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.clip_id = $1 AND r.state = 'open' AND r.reason = ANY($2::text[]))
+             AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.clip_id = $1 AND r.state = 'open' AND NOT r.after_keep
+               AND r.reason = ANY($2::text[]))
            RETURNING id`,
           [report.clip_id, URGENT]);
         restore = rows.length > 0;
@@ -165,7 +236,16 @@ function createAdmin({ db, storage, config, analyzer, files, shares, pipeline, c
     });
 
     const { clip_id: clip } = done.saved;
-    if (clip && action === 'take_down') await shares.takeDown(clip, adminId);
+    if (clip && (action === 'take_down' || ncmec)) await shares.takeDown(clip, adminId);
+    if (ncmec) {
+      // The decision stands if this fails: the clip is held, and retention
+      // moves the files on its next run.
+      try {
+        await preservation.move(clip);
+      } catch (err) {
+        logger.error(`[preserve] could not move the files of ${clip}:`, err.message);
+      }
+    }
     if (done.restore) {
       const { rows } = await db.query(`SELECT 1 FROM shares WHERE clip_id = $1 AND state = 'asked' AND decided_at IS NOT NULL`, [clip]);
       if (rows.length) await pipeline.enqueue(clip, db, 'copy');

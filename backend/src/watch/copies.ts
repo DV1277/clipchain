@@ -44,7 +44,7 @@ function createCopies({ db, storage, files, config, clock, logger }) {
   const { publicStore } = files;
 
   const load = async (conn, clipId: string, lock = '') => (await conn.query(
-    `SELECT s.*, c.storage_key, c.storage_deleted_at, c.flashes, c.score_x10, (${WANTED}) AS wanted
+    `SELECT s.*, c.storage_key, c.storage_deleted_at, c.flashes, (${WANTED}) AS wanted
      FROM shares s JOIN clips c ON c.id = s.clip_id WHERE s.clip_id = $1 ${lock}`,
     [clipId],
   )).rows[0];
@@ -123,8 +123,8 @@ function createCopies({ db, storage, files, config, clock, logger }) {
       const share = await load(tx, clipId, 'FOR UPDATE OF s');
       if (share?.wanted) {
         await tx.query(
-          `UPDATE shares SET state = 'live', live_at = COALESCE(live_at, $2), rank_x10 = $3 WHERE clip_id = $1`,
-          [clipId, clock(), share.score_x10],
+          `UPDATE shares SET state = 'live', live_at = COALESCE(live_at, $2) WHERE clip_id = $1`,
+          [clipId, clock()],
         );
         return 'live';
       }

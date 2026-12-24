@@ -20,6 +20,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Doc } from '@/site/Doc'
 import { bounty, DAILY_CAP_SOL, MAX_CLIP_MB, MAX_CLIP_SECONDS, REPO_URL, RETENTION_DAYS, RULES, score, short } from '@/site/rules'
+import { SHARE_HOLD_DAYS } from '@shared/watch.ts'
 
 export const metadata: Metadata = {
   title: 'Terms | Clipchain',
@@ -32,7 +33,7 @@ export default function TermsPage() {
     <Doc
       title="Terms"
       lead="Clipchain is a student project that runs on Solana devnet, a test network. Bounties are test SOL. It has no cash value."
-      note="Last updated 22 December 2026. A lawyer has not reviewed this page yet."
+      note="Last updated 24 December 2026. A lawyer has not reviewed this page yet."
       sections={[
         {
           id: 'who',
@@ -53,7 +54,7 @@ export default function TermsPage() {
                 <li>anything illegal, or anything staged by putting a person or animal in danger</li>
                 <li>fake, edited or computer-made footage presented as real</li>
               </ul>
-              <p>Your clip stays yours. You let us store it for up to {RETENTION_DAYS} days (a copy you choose to share stays until it is taken down), make copies of it in other formats, and send a copy to Google and TwelveLabs to be scored. The <Link href="/privacy">privacy page</Link> says what happens to it.</p>
+              <p>Your clip stays yours. You let us store it for up to {RETENTION_DAYS} days, or up to {SHARE_HOLD_DAYS} days more while a request to share it is waiting, or longer if the law requires us to keep it (a copy you choose to share stays until it is taken down), make copies of it in other formats, and send a copy to Google and TwelveLabs to be scored. The <Link href="/privacy">privacy page</Link> says what happens to it.</p>
             </>
           ),
         },
@@ -96,7 +97,7 @@ export default function TermsPage() {
           body: (
             <>
               <p>
-                If a clip shows you, is yours or should not be here, <Link href="/report">report it</Link>. You don&apos;t need an account. A person reviews intimate-image and child-safety reports within 48 hours, and the clip is hidden from Watch as soon as the report arrives, if your link matches one there. Other reports are reviewed within 7 days.
+                If a clip shows you, is yours or should not be here, <Link href="/report">report it</Link>. You don&apos;t need an account. A person reviews intimate-image and child-safety reports within 48 hours, and a clip your link matches is hidden, from Watch and from its result page, as soon as the report arrives. The one exception: an intimate-image report about a clip a person has already checked for that reason and kept. It stays up while they check again. Other reports are reviewed within 7 days.
               </p>
               <p>
                 For a general question, <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer">open an issue on GitHub<span className="r-vh"> (opens in a new tab)</span></a>. Issues are public, so put nothing personal in them.

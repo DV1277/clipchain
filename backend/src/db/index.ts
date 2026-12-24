@@ -47,7 +47,7 @@ function openPostgres(databaseUrl: string, logger: Pick<Console, 'error'> = cons
 
   return {
     kind: 'postgres',
-    query: (text, params) => pool.query(text, params),
+    query: (text, params?) => pool.query(text, params),
     exec: (sql) => pool.query(sql),
     async transaction(fn) {
       const client = await pool.connect();
@@ -55,7 +55,7 @@ function openPostgres(databaseUrl: string, logger: Pick<Console, 'error'> = cons
       try {
         await client.query('BEGIN');
         const result = await fn({
-          query: (text, params) => client.query(text, params),
+          query: (text, params?) => client.query(text, params),
           exec: (sql) => client.query(sql),
         });
         await client.query('COMMIT');
@@ -76,7 +76,7 @@ async function openPglite(dataDir) {
   const pg = await PGlite.create({ dataDir, parsers: { [INT8_OID]: parseInt8 } });
   return {
     kind: 'pglite',
-    query: (text, params) => pg.query(text, params),
+    query: (text, params?) => pg.query(text, params),
     exec: (sql) => pg.exec(sql),
     transaction: (fn) => pg.transaction(fn),
     close: () => pg.close(),

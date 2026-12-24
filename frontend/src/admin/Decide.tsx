@@ -3,7 +3,7 @@
 // it. Anything that publishes, rejects or removes takes a second step.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { AdminReport, HeldClip, HeldDecision, ReportDecision, SharingDecision, SharingRequest } from '@shared/watch.ts'
-import { URGENT_REASONS } from '@shared/watch.ts'
+import { PRESERVATION_YEARS, URGENT_REASONS } from '@shared/watch.ts'
 import { useKeys } from './keys'
 import { wordsFor } from './words'
 
@@ -241,8 +241,9 @@ export function SharingDecide({ request, keys, actions }: { request: SharingRequ
 
 export function ReportDecide({ report, keys, actions }: { report: AdminReport; keys: boolean; actions: Actions }) {
   const [note, setNote] = useState('')
+  const [number, setNumber] = useState('')
   const id = useId()
-  const { step, open, close, ref } = useStep<'take_down' | 'keep' | 'close'>()
+  const { step, open, close, ref } = useStep<'take_down' | 'keep' | 'close' | 'ncmec'>()
   const { busy, error, setError, send } = useSend()
   const urgent = URGENT_REASONS.includes(report.reason)
 
@@ -250,24 +251,54 @@ export function ReportDecide({ report, keys, actions }: { report: AdminReport; k
   const takeDown = () => (!report.clipId ? setError('This report matched no clip, so there is nothing to take down.') : step === 'take_down' ? decide('take_down') : open('take_down'))
   const keep = () => (note.trim() ? decide('keep') : setError('Write a note first.'))
   const shut = () => (step === 'close' ? decide('close') : open('close'))
+  const reported = () =>
+    number.trim()
+      ? void send(() => actions.report(report.ticket, { action: 'report_ncmec', cybertipReport: number.trim() }))
+      : setError('Enter the CyberTipline report number first.')
 
   useKeys(keys, { r: takeDown, a: () => open('keep'), c: shut })
 
-  const returns = urgent && report.clipId ? ' If no other urgent report about this clip is open, it can show in Watch again.' : ''
+  const returns = urgent && report.clipId ? ' If no other urgent report is hiding this clip, its result page comes back and it can show in Watch again.' : ''
 
   return (
     <>
+      {report.reason === 'child_safety' && report.clipId && (
+        <section className="adm-choice">
+          <h3>Reported to NCMEC</h3>
+          {step !== 'ncmec' ? (
+            <Btn kind="bad" onClick={() => open('ncmec')}>
+              Enter the report number
+            </Btn>
+          ) : (
+            <>
+              <label htmlFor={`${id}cybertip`}>
+                CyberTipline report number. Use this once you have sent the report. The clip is removed for good and its files are kept apart for {PRESERVATION_YEARS} year. This can’t be undone here.
+              </label>
+              <input id={`${id}cybertip`} ref={ref} className="adm-input" autoComplete="off" maxLength={100} value={number} onChange={(e) => setNumber(e.target.value)} onKeyDown={field(reported, close)} />
+              <div className="adm-row">
+                <Btn kind="bad" onClick={reported} disabled={busy}>
+                  Remove and keep the files
+                </Btn>
+                <Btn onClick={close}>Cancel</Btn>
+              </div>
+            </>
+          )}
+        </section>
+      )}
       <section className="adm-choice">
         <h3>Take down</h3>
         {!report.clipId ? (
-          <p>No clip matched, so there is nothing to take down. Find it, report it by its link on /report, then take that report down.</p>
+          <p>
+            No clip matched, so there is nothing to take down. Find it, report it by its link on /report, then{' '}
+            {report.reason === 'child_safety' ? 'decide that report.' : 'take that report down.'}
+          </p>
         ) : step !== 'take_down' ? (
           <Btn kind="bad" onClick={takeDown} k="R">
             Take down
           </Btn>
         ) : (
           <>
-            <p id={`${id}gone`}>The clip leaves Watch for good and can’t be shared again. Every open report about it is closed. This can’t be undone here.</p>
+            <p id={`${id}gone`}>The clip leaves Watch for good and can’t be shared again. Its result page is hidden from everyone but the owner. Other open reports about it are closed too{report.reason === 'child_safety' ? '' : ', except child-safety ones'}. This can’t be undone here.</p>
             <div className="adm-row">
               <button ref={ref} type="button" className="adm-btn" data-kind="bad" onClick={takeDown} aria-disabled={busy || undefined} aria-describedby={`${id}gone`} aria-keyshortcuts="R">
                 Take it down
@@ -287,7 +318,10 @@ export function ReportDecide({ report, keys, actions }: { report: AdminReport; k
           </Btn>
         ) : (
           <>
-            <label htmlFor={`${id}note`}>Why it stays. The reporter does not see it.{returns}</label>
+            <label htmlFor={`${id}note`}>
+              Why it stays. The reporter does not see it.{returns}
+              {urgent && report.clipId && (report.reason === 'child_safety' ? ' A later child-safety report will still hide it.' : ' Later reports for this reason will not hide it.')}
+            </label>
             <textarea id={`${id}note`} ref={ref} className="adm-input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={field(keep, close)} />
             <div className="adm-row">
               <Btn kind="main" onClick={keep} disabled={busy}>

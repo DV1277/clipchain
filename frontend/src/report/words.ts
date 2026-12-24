@@ -16,7 +16,7 @@ export const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })
 
 export const STATES: Record<Exclude<ReportState, 'open'>, { title: string; line: string }> = {
-  taken_down: { title: 'Removed', line: 'The clip was taken out of Watch and can’t be shared there again.' },
+  taken_down: { title: 'Removed', line: 'The clip was taken out of Watch and can’t be shared there again. Its result page is hidden from everyone but its owner.' },
   kept: { title: 'Clip kept', line: 'A person reviewed the report and decided the clip stays.' },
   closed: { title: 'Closed', line: 'A person closed this report without removing the clip.' },
 }

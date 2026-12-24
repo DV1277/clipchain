@@ -127,7 +127,7 @@ export default function Lab() {
             <Glitch text={'One clip.\nOne block.\nOne payout.'} className="lab-chain__title" />
             <div className="lab-hud">
               <div className="lab-hud__n r-big">
-                <Scramble text={b.score.toFixed(1)} onChange ms={300} />
+                <Scramble text={b.score.toFixed(1)} onChange ms={300} step={180} />
               </div>
               <div className="lab-hud__m r-data">
                 <b className="r-big">
@@ -183,7 +183,7 @@ export default function Lab() {
                 }}
                 error={tickError}
               >
-                <b>I filmed this and I&apos;m 18+.</b> AI services (Google, TwelveLabs) watch it. Private. Gone in 30 days.
+                <b>I filmed this and I&apos;m 18+.</b> AI services (Google, TwelveLabs) watch it. Private. Deleted after 30 days unless you share it or the law requires us to keep it.
               </TickBox>
               <Button wide onClick={() => (ticked ? toast('Feeding the machine.') : setTickError('Tick this first'))}>
                 Feed it

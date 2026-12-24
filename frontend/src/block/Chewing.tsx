@@ -2,6 +2,7 @@
 // The machine chews. Every line is a stage that is really happening: the
 // upload is measured here, the rest is reported by the server. No percentages.
 import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { WarningCircle } from '@phosphor-icons/react'
 import type { ChewStage } from '@shared/flow.ts'
 import { isIOS } from '@/pwa/platform'
 import { usePing } from '@/pwa/push'
@@ -121,7 +122,7 @@ export function Chewing({ step, sent = 0, total = 0, face, sha256, clipId, onCan
 
         {notice && (
           <p role="alert" className="r-field__error">
-            <span aria-hidden>!</span>
+            <WarningCircle size={18} weight="bold" aria-hidden />
             {notice}
           </p>
         )}

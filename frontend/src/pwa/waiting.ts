@@ -5,6 +5,7 @@ import { createStore, del, get, set } from 'idb-keyval'
 import { create } from 'zustand'
 import type { VideoType } from '@shared/flow.ts'
 import type { Trim } from '@/score/store'
+import { holding, WAITING_DB } from './waitingDb'
 
 export interface Waiting {
   blob: Blob
@@ -20,7 +21,7 @@ export interface Waiting {
 export const useWaiting = create<{ clip: Waiting | null }>()(() => ({ clip: null }))
 
 let db: ReturnType<typeof createStore> | null = null
-const idb = () => (db ??= createStore('clipchain-waiting', 'clip'))
+const idb = () => (db ??= createStore(WAITING_DB, 'clip'))
 
 export async function peekWaiting(): Promise<Waiting | null> {
   const clip = (await get<Waiting>('clip', idb()).catch(() => useWaiting.getState().clip)) ?? null
@@ -29,6 +30,7 @@ export async function peekWaiting(): Promise<Waiting | null> {
 }
 
 export async function keepWaiting(clip: Waiting) {
+  holding()
   useWaiting.setState({ clip })
   // Blocked storage (some private windows): it waits only while the page is open.
   await set('clip', clip, idb()).catch(() => {})

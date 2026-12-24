@@ -2,6 +2,7 @@
 // with a private master beside the originals, so hiding it is one delete and
 // restoring it needs no original (those go after 30 days).
 import { getPublicStorage } from '../storage/public.ts';
+import { isHeld } from './preserve.ts';
 
 // Called with the addresses of public copies that were just deleted.
 // TODO for hosting: ask the CDN in front of the public bucket to drop them
@@ -9,7 +10,9 @@ import { getPublicStorage } from '../storage/public.ts';
 // a cached copy can live for the objects' max-age.
 async function purgePublicCache(_urls: string[]) {}
 
-function createWatchFiles({ db, storage, config, logger, publicStore = getPublicStorage(config), purge = purgePublicCache }) {
+function createWatchFiles({
+  db, storage, config, logger, clock = () => new Date(), publicStore = getPublicStorage(config), purge = purgePublicCache,
+}) {
   const keysOf = async (clipId: string): Promise<string[]> => {
     const { rows: [share] } = await db.query('SELECT video_key, poster_key FROM shares WHERE clip_id = $1', [clipId]);
     return share ? [share.video_key, share.poster_key].filter(Boolean) : [];
@@ -30,10 +33,12 @@ function createWatchFiles({ db, storage, config, logger, publicStore = getPublic
   }
 
   // Both copies, for a share that is over. The names are forgotten only when the
-  // files are gone and no copy job can still write them.
+  // files are gone and no copy job can still write them. A clip held for child
+  // safety loses its public copy only.
   async function removeAll(clipId: string): Promise<void> {
     const keys = await keysOf(clipId);
     if (!await removePublic(clipId)) return;
+    if (await isHeld(db, clipId, clock())) return;
     try {
       for (const key of keys) await storage.delete(key);
     } catch (err) {

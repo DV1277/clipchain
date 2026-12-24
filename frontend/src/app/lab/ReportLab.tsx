@@ -13,6 +13,7 @@ const status = (state: ReportState, reason: ReportReason = 'intimate_image', due
   ticket: TICKET,
   reason,
   matched: true,
+  hidClip: reason === 'intimate_image' || reason === 'child_safety',
   state,
   createdAt: at(due - 48),
   dueAt: at(due),

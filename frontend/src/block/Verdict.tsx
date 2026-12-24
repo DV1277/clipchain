@@ -105,6 +105,8 @@ export function Verdict({ clip, config, face, reveal = false, error, note, previ
   // The big type is sized so that its longest word fits the narrowest phone.
   const longest = { '--n': Math.max(...v.big.split(' ').map((w) => w.length)) } as CSSProperties
   const Heading = preview ? 'h3' : 'h1'
+  // The words glitch after the goo has opened and the slam has landed.
+  const wait = reveal ? 900 : 0
 
   return (
     <article className="v" data-tone={v.tone} data-kind={v.score === null ? 'line' : 'score'} data-reveal={reveal || undefined}>
@@ -117,7 +119,7 @@ export function Verdict({ clip, config, face, reveal = false, error, note, previ
                 {(v.tone === 'bad' || v.tone === 'held') && <WarningCircle className="v__icon" weight="bold" aria-hidden />}
                 <span className="r-vh">{v.big}</span>
                 <span aria-hidden className="v__linewrap">
-                  <Glitch as="span" text={v.big} className="v__line" />
+                  <Glitch as="span" text={v.big} className="v__line" delay={wait} />
                 </span>
               </>
             ) : (
@@ -129,7 +131,7 @@ export function Verdict({ clip, config, face, reveal = false, error, note, previ
                   {v.score}
                 </span>
                 <span aria-hidden className="v__levelwrap">
-                  <Glitch as="span" text={v.big} className="v__level" />
+                  <Glitch as="span" text={v.big} className="v__level" delay={wait} />
                 </span>
               </>
             )}
@@ -187,6 +189,12 @@ export function Verdict({ clip, config, face, reveal = false, error, note, previ
       </div>
 
       <div className="v__after">
+        {clip.hiddenFromOthers && (
+          <p role="status" className="v__error">
+            <WarningCircle size={20} weight="bold" aria-hidden />
+            Only you can see this page, because of a report about this clip.
+          </p>
+        )}
         <Why clip={clip} />
         {owner && v.score !== null && <Feedback clipId={clip.id} score={v.score} preview={preview} />}
         <div className="v__links">

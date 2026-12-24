@@ -1,5 +1,6 @@
 'use client'
 import { Field } from '@base-ui/react/field'
+import { WarningCircle } from '@phosphor-icons/react'
 
 /** Label above, hint and error below. Never a placeholder as the label. */
 export function TextField({
@@ -26,7 +27,7 @@ export function TextField({
       {hint && <Field.Description className="r-field__hint">{hint}</Field.Description>}
       {error && (
         <Field.Error className="r-field__error" match>
-          <span aria-hidden>!</span>
+          <WarningCircle size={18} weight="bold" aria-hidden />
           {error}
         </Field.Error>
       )}

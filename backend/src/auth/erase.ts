@@ -2,6 +2,7 @@
 // with the file's fingerprints and any claim, so the same file cannot be paid
 // twice.
 import { DAY_MS } from '../clips/retention.ts';
+import { assertDeletable } from '../watch/preserve.ts';
 
 const PARTIAL_UPLOAD_MS = 15 * 60 * 1000; // upload links last 10 minutes
 
@@ -12,6 +13,8 @@ async function eraseRows(tx, userId: string, clipId: string | null, now: Date) {
     `SELECT * FROM clips WHERE user_id = $1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR id = $2::uuid) FOR UPDATE`,
     [userId, clipId],
   );
+  // After the clips are locked, so a report filed meanwhile is seen.
+  await assertDeletable(tx, userId, clipId);
   for (const clip of rows) {
     // A clip the models could not settle keeps blocking copies, without staying
     // in the review queue. One still being scored is stopped: the pipeline only

@@ -17,7 +17,9 @@ export function shareWords(share: ShareStatus): { short: string; long: string; t
     case 'live':
       return { short: 'Live in Watch', long: 'Live in Watch. Anyone can see it.', tone: 'live' }
     case 'refused':
-      return { short: 'Not accepted', long: 'Not accepted for Watch.', tone: 'no' }
+      return share.timedOut
+        ? { short: 'Request closed', long: 'The request is closed. It isn’t in Watch.', tone: 'no' }
+        : { short: 'Not accepted', long: 'Not accepted for Watch.', tone: 'no' }
     case 'taken_down':
       return { short: 'Taken down', long: 'Taken down. It isn’t in Watch.', tone: 'no' }
   }

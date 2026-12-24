@@ -25,6 +25,7 @@ const WORDS: Record<string, string> = {
   last_sign_in_method: 'This is your only way to sign in. Add another one first.',
   not_found: 'That’s already gone. Reload the page.',
   clip_busy: 'The machine is still on this one. Try again in a minute.',
+  delete_unavailable: 'This can’t be deleted right now. Please try again in a few days.',
   wallet_not_verified: 'That wallet isn’t on your account yet. Add it first.',
   not_eligible: 'This block has no bounty to claim.',
   already_claimed: 'This one has already been claimed.',

@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { WarningCircle } from '@phosphor-icons/react'
 import { sendFeedback } from '@/score/api'
 import { errorWords } from '@/score/errors'
 
@@ -55,7 +56,7 @@ export function Feedback({ clipId, score, preview = false }: { clipId: string; s
       )}
       {error && (
         <p role="alert" className="r-field__error">
-          <span aria-hidden>!</span>
+          <WarningCircle size={18} weight="bold" aria-hidden />
           Didn’t save. {error}
         </p>
       )}

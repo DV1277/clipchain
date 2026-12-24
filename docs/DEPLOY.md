@@ -59,9 +59,11 @@ Videos are sent in parts with `PUT`, straight from the browser, so `PUT` must be
 
 **Add a safety net for deletion (recommended)**
 
-The API deletes clips after `CLIP_RETENTION_DAYS`. A bucket rule still deletes them if the API is switched off.
+The API deletes clips after `CLIP_RETENTION_DAYS`, or up to 7 days later while a request to share one is waiting (`SHARE_HOLD_DAYS`). A bucket rule still deletes them if the API is switched off.
 
-12. In the same **Settings** page, under **Object Lifecycle Rules**, select **Add rule**. Set the prefix to `clips/` and delete objects 31 days after upload (one day longer than `CLIP_RETENTION_DAYS`).
+12. In the same **Settings** page, under **Object Lifecycle Rules**, select **Add rule**. Set the prefix to `clips/` and delete objects 38 days after upload (`CLIP_RETENTION_DAYS`, plus the 7 extra days, plus one). A shorter rule would delete videos that are still waiting to be checked.
+
+   **No rule may cover `preserved/`,** and no rule without a prefix may delete objects: that folder holds what has to be kept after a child-safety report (see [MODERATION.md](MODERATION.md)).
 13. Add the same rule for the prefix `stills/`, which holds one frame of each clip.
 14. Check that unfinished multipart uploads are aborted automatically. R2 has a rule for this by default (7 days). The API already aborts them after a day, so this only matters if it is switched off.
 
@@ -152,6 +154,11 @@ CREATE ROLE clipchain_worker LOGIN PASSWORD 'choose-a-long-one';
 GRANT USAGE ON SCHEMA public TO clipchain_worker;
 GRANT SELECT ON schema_migrations, claims, push_settings TO clipchain_worker;
 GRANT SELECT, UPDATE ON clips, shares TO clipchain_worker;
+GRANT SELECT (ticket, clip_id, reason, state, decided_at, preserve_until, redacted_at),
+  UPDATE (contact, details, url, note, copyright, cybertip_report, redacted_at) ON reports TO clipchain_worker;
+GRANT SELECT (clip_id, files, saved_at), INSERT (clip_id, files, saved_at), UPDATE (files, saved_at), DELETE ON preservations TO clipchain_worker;
+GRANT INSERT ON audit_log TO clipchain_worker;
+GRANT USAGE ON SEQUENCE audit_log_id_seq TO clipchain_worker;
 GRANT SELECT, INSERT, UPDATE ON jobs TO clipchain_worker;
 GRANT USAGE ON SEQUENCE jobs_id_seq TO clipchain_worker;
 GRANT SELECT, INSERT, UPDATE, DELETE ON notification_outbox TO clipchain_worker;
@@ -161,7 +168,7 @@ GRANT SELECT, DELETE ON claim_challenges, request_limits TO clipchain_worker;
 GRANT SELECT (id, is_temporary, created_at), UPDATE (updated_at), DELETE ON users TO clipchain_worker;
 ```
 
-The worker cannot create tables, so after an update with a new migration it keeps restarting until the API has applied it. A migration that adds a table the worker uses needs a new line here.
+The worker cannot create tables, so after an update with a new migration it keeps restarting until the API has applied it. A migration that adds a table the worker uses needs a new line here. If you made this login before migration 009, run the `audit_log`, `reports` and `preservations` lines: without them the worker deletes no videos. It can blank what people wrote in reports, but not read it.
 
 ## 6. Vercel (website)
 

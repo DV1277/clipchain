@@ -3,7 +3,7 @@ import { pipeline } from 'stream/promises';
 import {
   S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, DeleteObjectCommand,
   CreateMultipartUploadCommand, UploadPartCommand, ListPartsCommand,
-  CompleteMultipartUploadCommand, AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand, AbortMultipartUploadCommand, CopyObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { limitBytes } from './limit.ts';
@@ -67,6 +67,12 @@ function createS3Storage({ endpoint, region, bucket, accessKeyId, secretAccessKe
       } finally {
         Body.destroy();
       }
+    },
+
+    // Within the bucket, without the bytes passing through here. Our keys hold
+    // nothing that would need escaping in CopySource.
+    async copy(from, to) {
+      await call(new CopyObjectCommand({ Bucket: bucket, Key: to, CopySource: `${bucket}/${from}` }));
     },
 
     async createMultipart({ key, contentType }) {

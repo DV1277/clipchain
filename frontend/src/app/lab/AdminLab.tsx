@@ -49,6 +49,7 @@ const SHARING: SharingRequest[] = [
 const report = (n: number, reason: AdminReport['reason'], hoursLeft: number, more: Partial<AdminReport> = {}): AdminReport => ({
   ticket: `CC-00000000000000A${n}`,
   matched: true,
+  hidClip: reason === 'intimate_image' || reason === 'child_safety',
   reason,
   state: 'open',
   createdAt: iso(hoursLeft - 48),
@@ -58,6 +59,7 @@ const report = (n: number, reason: AdminReport['reason'], hoursLeft: number, mor
   url: null,
   details: 'That is me in the second half of the video. I did not agree to it being shared.\nPlease remove it.',
   contact: 'name@example.com',
+  copyright: null,
   secondsLeft: hoursLeft * HOUR,
   share: {
     clipId: uuid(3),
@@ -67,6 +69,7 @@ const report = (n: number, reason: AdminReport['reason'], hoursLeft: number, mor
     title: 'Rocket booster lands upright',
     place: null,
     reason: null,
+    timedOut: false,
     requestedAt: iso(-70),
     liveAt: null,
     watchId: uuid(4),
@@ -76,8 +79,22 @@ const report = (n: number, reason: AdminReport['reason'], hoursLeft: number, mor
 
 const REPORTS: AdminReport[] = [
   report(1, 'intimate_image', 2),
-  report(2, 'child_safety', 31, { clipId: null, share: null, url: 'https://example.com/clip/unknown', contact: null, details: 'Saw this in Watch.' }),
-  report(3, 'copyright', 120, { details: 'This is my footage.' }),
+  report(2, 'child_safety', 31, { matched: false, hidClip: false, clipId: null, share: null, url: 'https://example.com/clip/unknown', contact: null, details: 'Saw this in Watch.' }),
+  report(3, 'copyright', 120, {
+    details: 'This is my footage.',
+    contact: null,
+    copyright: {
+      signature: 'A Sample Person',
+      work: 'My booster landing video, filmed in March.',
+      name: 'A Sample Person',
+      address: '1 Sample Street, Sampletown',
+      phone: '+1 555 0100',
+      email: 'name@example.com',
+      goodFaith: true,
+      accurate: true,
+    },
+  }),
+  report(4, 'child_safety', 40, { details: 'A child is in this and should not be.' }),
 ]
 
 const counts = (held: number, sharing: number, reports: number, urgent: number): AdminQueues => ({
@@ -142,7 +159,7 @@ export default function AdminLab() {
       <Frame label="nothing waiting" tab="held" list={[]} numbers={counts(0, 0, 0, 0)} />
       <Frame label="held clips" tab="held" list={HELD} numbers={counts(2, 0, 0, 0)} />
       <Frame label="sharing request" tab="sharing" list={SHARING} numbers={counts(0, 1, 0, 0)} />
-      <Frame label="urgent report, two hours left" tab="reports" list={REPORTS} numbers={counts(2, 1, 3, 2)} />
+      <Frame label="urgent report, two hours left" tab="reports" list={REPORTS} numbers={counts(2, 1, 4, 3)} />
       <div className="vlab__row">
         <h3>on a phone</h3>
         <div className="vlab__frame vlab__frame--phone">

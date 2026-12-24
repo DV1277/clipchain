@@ -9,7 +9,7 @@ import { fileSourceKey } from './source.ts';
 import { CLASSES } from '../scoring/baselines.ts';
 import { STAGE_NAMES } from './view.ts';
 import * as defaultVideo from './video.ts';
-import { stillKeyFor } from './retention.ts';
+import { stillKeyFor } from './keys.ts';
 import { detectFlashes as defaultDetectFlashes } from '../watch/flashes.ts';
 import { createWatchFiles } from '../watch/files.ts';
 import { COPY_OPEN, createCopies } from '../watch/copies.ts';
@@ -91,7 +91,7 @@ function withTimeout(promise, ms, message) {
 function createPipeline({
   db, storage, analyzer, config, clock, logger, video = defaultVideo, work = true, pollMs = POLL_MS,
   detectFlashes = video === defaultVideo ? defaultDetectFlashes : (video as any).flashes,
-  watchFiles = createWatchFiles({ db, storage, config, logger }),
+  watchFiles = createWatchFiles({ db, storage, config, logger, clock }),
   // Sends what finished clips put in the outbox, in whichever process runs this.
   notifier = createNotifier({ db, config, clock, logger, pollMs: pollMs > 0 ? undefined : 0 }),
 }) {

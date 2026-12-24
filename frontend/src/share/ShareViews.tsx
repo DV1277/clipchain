@@ -3,7 +3,7 @@
 // they show as props, so the lab can draw each one.
 import { FormEvent, useState } from 'react'
 import { Check, Copy, LinkSimple, ShareNetwork, VideoCamera } from '@phosphor-icons/react'
-import type { ShareRequest, ShareStatus } from '@shared/watch.ts'
+import { SHARE_HOLD_DAYS, type ShareRequest, type ShareStatus } from '@shared/watch.ts'
 import { Button } from '@/ui/Button'
 import { HoldButton } from '@/ui/HoldButton'
 import { TextField } from '@/ui/TextField'
@@ -194,7 +194,7 @@ export function ShareForm({ title: suggested, needsHandle, busy, error: fromServ
           </TickBox>
         ))}
       </fieldset>
-      <p className="sh-check">A person checks it before it goes live.</p>
+      <p className="sh-check">A person checks it before it goes live. Until they do, we can keep your video up to {SHARE_HOLD_DAYS} days longer than usual.</p>
       {at('form') && (
         <p className="note note--bad" role="alert">
           {at('form')}

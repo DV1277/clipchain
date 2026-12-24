@@ -31,7 +31,7 @@
   margin-right: auto;
 }
 .lab-stats {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--color-tox);
 }
 .lab-switch {
@@ -41,7 +41,7 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  font: 600 13px var(--font-data);
+  font: 600 14px var(--font-data);
   text-transform: uppercase;
 }
 .lab-switch i {

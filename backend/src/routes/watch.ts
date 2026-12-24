@@ -4,6 +4,7 @@ import type { ClipShareResponse } from '../../../shared/watch.ts';
 import { ApiError, asyncRoute } from '../lib/errors.ts';
 import { body, clipId, oneOf } from '../lib/validate.ts';
 import { requireAccount, requireUser } from '../auth/session.ts';
+import { assertDeletable } from '../watch/preserve.ts';
 
 export default function watchRoutes(context) {
   const { db, config, limiter, sessions, shares, feed } = context;
@@ -45,12 +46,16 @@ export default function watchRoutes(context) {
   }));
 
   // Deleting a clip or an account (routes/chain.ts, routes/me.ts) takes its
-  // shared copies with it: these run first and pass the request on.
+  // shared copies with it: these run first and pass the request on. What may not
+  // be deleted is refused before anything is touched (and again in auth/erase.ts).
   router.delete('/clips/:id', requireUser, asyncRoute(async (req, res, next) => {
-    await shares.eraseFor(req.userId, clipId(req.params.id));
+    const id = clipId(req.params.id);
+    await assertDeletable(db, req.userId, id);
+    await shares.eraseFor(req.userId, id);
     next();
   }));
   router.delete('/me', requireUser, asyncRoute(async (req, res, next) => {
+    await assertDeletable(db, req.userId, null);
     await shares.eraseFor(req.userId, null);
     next();
   }));

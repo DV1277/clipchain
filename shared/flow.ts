@@ -107,6 +107,9 @@ export interface FlowClip extends Omit<Clip, 'claim'> {
   trim: { start: number; end: number } | null
   /** A link to the still frame that lasts a few minutes. Owner only; null for everyone else. */
   stillUrl: string | null
+  /** Owner only, and only when true: this page is hidden from everyone else
+   *  because of a report, so anyone else asking for it gets 404. */
+  hiddenFromOthers?: boolean
   /** Shared views hide the wallet and keep only the transaction link. */
   claim: (Omit<Claim, 'walletAddress'> & { walletAddress: string | null }) | null
 }

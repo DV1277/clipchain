@@ -30,6 +30,7 @@ function shareStatus(share): ShareStatus {
     title: share.title,
     place: share.place,
     reason: share.state === 'refused' ? share.reason : null,
+    timedOut: share.state === 'refused' && share.decided_by === 'system',
     requestedAt: iso(share.requested_at),
     liveAt: share.state === 'live' ? iso(share.live_at) : null,
     watchId: share.public_id,
@@ -105,7 +106,7 @@ function createShares({ db, storage, files, pipeline, config, clock }) {
            VALUES ($1, $2, 'asked', $3, $4, $5, $6)
            ON CONFLICT (clip_id) DO UPDATE SET state = 'asked', title = excluded.title, place = excluded.place,
              requested_by = excluded.requested_by, requested_at = excluded.requested_at,
-             decided_by = NULL, decided_at = NULL, reason = NULL, copy_error = NULL, live_at = NULL, rank_x10 = NULL`,
+             decided_by = NULL, decided_at = NULL, reason = NULL, copy_error = NULL, live_at = NULL`,
           [clipId, randomUUID(), title, place, userId, now],
         );
         await record(tx, { actor: userId, action: 'share_asked', target: clipId, at: now });

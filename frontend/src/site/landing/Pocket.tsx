@@ -1,6 +1,7 @@
 // Scene 6: phones sliding past on solid purple. The screens are drawings of the
 // app's steps with the example clips, so they are hidden from screen readers and
 // described underneath.
+import { Check } from '@phosphor-icons/react/ssr'
 import type { ReactNode } from 'react'
 import { BLOCKS } from '@/stage/examples'
 import { Glitch } from '@/ui/Glitch'
@@ -81,8 +82,10 @@ export function Pocket() {
                   </span>
                 </div>
                 <div className="l-ok">
-                  <i>✓</i>
-                  <span>I filmed this and I&apos;m 18+. AI services watch it. Private. Gone in 30 days.</span>
+                  <i>
+                    <Check weight="bold" />
+                  </i>
+                  <span>I filmed this and I&apos;m 18+. AI services watch it. Private. Deleted after 30 days unless you share it or the law requires us to keep it.</span>
                 </div>
                 <span className="l-btn">Feed it</span>
               </>

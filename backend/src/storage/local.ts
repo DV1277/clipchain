@@ -4,7 +4,8 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { pipeline } from 'stream/promises';
 import { limitBytes } from './limit.ts';
 
-const KEY_PATTERN = /^(clips\/[0-9a-f-]{36}\.(mp4|mov|webm)|stills\/[0-9a-f-]{36}\.jpg|watch\/[0-9a-f-]{36}\.(mp4|jpg))$/;
+// preserved/ holds copies of the others, kept for child safety (watch/preserve.ts).
+const KEY_PATTERN = /^(preserved\/)?(clips\/[0-9a-f-]{36}\.(mp4|mov|webm)|stills\/[0-9a-f-]{36}\.jpg|watch\/[0-9a-f-]{36}\.(mp4|jpg))$/;
 const UPLOAD_ID_PATTERN = /^[0-9a-f]{32}$/;
 
 // Development storage. Uploads go through PUT /api/uploads/local/:clipId, or
@@ -61,10 +62,16 @@ function createLocalStorage({ localObjectsDir, publicApiUrl }) {
     },
 
     // Stores a file the server made itself: a still frame or a trimmed video.
-    async put(key, filePath) {
+    async put(key, filePath, _contentType?: string) {
       const target = pathFor(key);
       await fs.promises.mkdir(path.dirname(target), { recursive: true });
       await fs.promises.copyFile(filePath, target);
+    },
+
+    async copy(from, to) {
+      const target = pathFor(to);
+      await fs.promises.mkdir(path.dirname(target), { recursive: true });
+      await fs.promises.copyFile(pathFor(from), target);
     },
 
     async createMultipart() {

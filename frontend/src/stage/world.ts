@@ -404,7 +404,8 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions) {
       u.uT.value = t
       u.uM.value.set(pointer.x, pointer.y)
       u.uB.value = pulse
-      u.uG.value = moving ? clamp(Math.abs(vel) * 2 + (Math.sin(t * 0.9) > 0.975 ? 1 : 0) + pulse * 0.5) : 0
+      // The beat does not tear the letters: that added to the flash count.
+      u.uG.value = moving ? clamp(Math.abs(vel) * 2 + (Math.sin(t * 0.9) > 0.975 ? 1 : 0)) : 0
 
       const flow = t * 0.16 + (y / vh) * 1.1
       const n = links.length

@@ -1,14 +1,26 @@
 'use client'
 // Everything the installed app needs on every page. Kept small: the rest is
 // loaded only when there is something to show or send.
-import { useEffect } from 'react'
-import dynamic from 'next/dynamic'
+import { ComponentType, useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import './install'
 import { keepPages, register, useUpdateWaiting } from './register'
+import { mayBeWaiting } from './waitingDb'
 
-const UpdateNotice = dynamic(() => import('./UpdateNotice'), { ssr: false })
-const InstallCard = dynamic(() => import('./InstallCard'), { ssr: false })
+type Load = () => Promise<{ default: ComponentType }>
+const updateNotice: Load = () => import('./UpdateNotice')
+const installCard: Load = () => import('./InstallCard')
+
+/** Fetched when first shown, in the browser only. next/dynamic does this too, but adds its own code to every page. */
+function Later({ load }: { load: Load }) {
+  const [Part, setPart] = useState<ComponentType | null>(null)
+  useEffect(() => {
+    void load()
+      .then((m) => setPart(() => m.default))
+      .catch(() => {})
+  }, [load])
+  return Part && <Part />
+}
 
 export function Pwa() {
   const path = usePathname()
@@ -40,9 +52,12 @@ export function Pwa() {
     if (path === '/score') return
     const send = async () => {
       if (!navigator.onLine) return
-      const { peekWaiting } = await import('./waiting')
       const unfinished = localStorage.getItem('cc-resume') !== null
-      if (!unfinished && !(await peekWaiting())) return
+      if (!unfinished) {
+        if (!(await mayBeWaiting())) return
+        const { peekWaiting } = await import('./waiting')
+        if (!(await peekWaiting())) return
+      }
       const { resumeSaved } = await import('@/score/uploader')
       await resumeSaved()
     }
@@ -54,8 +69,8 @@ export function Pwa() {
 
   return (
     <>
-      {update && <UpdateNotice />}
-      {path === '/score' && <InstallCard />}
+      {update && <Later load={updateNotice} />}
+      {path === '/score' && <Later load={installCard} />}
     </>
   )
 }

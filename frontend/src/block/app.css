@@ -102,7 +102,7 @@ body:has(.app) {
     align-items: center;
     justify-content: center;
     gap: 4px;
-    font: 600 12px var(--font-ui);
+    font: 600 14px var(--font-ui);
     color: var(--color-ash);
   }
   .app__tabs a[aria-current] {

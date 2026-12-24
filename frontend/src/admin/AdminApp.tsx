@@ -142,7 +142,7 @@ export default function AdminApp() {
     preview: previewReject,
     held: (id, body) => settle(id, () => decideHeld(id, body), body.decision === 'approve' ? 'Approved.' : 'Rejected.'),
     sharing: (id, body) => settle(id, () => decideSharing(id, body), body.decision === 'approve' ? 'Approved. The public copy is being made.' : 'Refused.'),
-    report: (ticket, body) => settle(ticket, () => decideReport(ticket, body), { take_down: 'Taken down.', keep: 'Kept.', close: 'Closed.' }[body.action]),
+    report: (ticket, body) => settle(ticket, () => decideReport(ticket, body), { take_down: 'Taken down.', keep: 'Kept.', close: 'Closed.', report_ncmec: 'Removed, and the files are kept.' }[body.action]),
   }
 
   if (!wide) return <SmallScreen counts={counts} />

@@ -1,13 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
-import { Space_Grotesk, Orbitron, Stalinist_One, Chakra_Petch, Kode_Mono } from 'next/font/google'
+import { Stalinist_One, Chakra_Petch, Kode_Mono } from 'next/font/google'
 import { Pwa } from '@/pwa/Pwa'
-
-const spaceGrotesk = Space_Grotesk({
-  subsets: ['latin'],
-  variable: '--font-space-grotesk',
-  display: 'swap',
-})
 
 // The Proof of Rare faces. Preloaded, so big type does not reflow the page as it arrives.
 const stalinistOne = Stalinist_One({ subsets: ['latin'], weight: '400', variable: '--font-stalinist-one', display: 'swap' })
@@ -18,12 +12,6 @@ const chakraPetch = Chakra_Petch({
   display: 'swap',
 })
 const kodeMono = Kode_Mono({ subsets: ['latin'], weight: ['600', '700'], variable: '--font-kode-mono', display: 'swap' })
-
-const orbitron = Orbitron({
-  subsets: ['latin'],
-  variable: '--font-orbitron',
-  display: 'swap',
-})
 
 export const metadata: Metadata = {
   title: 'Clipchain: AI-scored video bounties on Solana devnet',
@@ -38,7 +26,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${spaceGrotesk.variable} ${orbitron.variable} ${stalinistOne.variable} ${chakraPetch.variable} ${kodeMono.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${stalinistOne.variable} ${chakraPetch.variable} ${kodeMono.variable}`}>
       <body>
         {children}
         <Pwa />

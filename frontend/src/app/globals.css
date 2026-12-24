@@ -1,21 +1,7 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-ink: #0b0b0f;
-  --color-panel: #08080c;
-  --color-cyan: #22d3ee;
-  --color-lime: #86c74a;
-  --color-soft: #c6cbd4;
-  --color-mute: #9ca4b1;
-  --color-warn: #fbbf24;
-  --color-danger: #fca5a5;
-
-  --font-display: var(--font-orbitron), sans-serif;
-  --font-sans: var(--font-space-grotesk), system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
-  /* Proof of Rare. The new look, used by new screens only until the old ones
-     are replaced. Text on tox is always void. See OVERHAUL.md section 6. */
+  /* Proof of Rare. Text on tox is always void. See OVERHAUL.md section 6. */
   --color-void: #030305;
   --color-tox: #14f195;
   --color-uv: #9945ff;
@@ -62,7 +48,7 @@ html,
 body {
   background-color: #0b0b0f;
   color: white;
-  font-family: var(--font-space-grotesk), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-ui);
   min-height: 100vh;
 }
 
@@ -72,7 +58,7 @@ html {
 }
 
 :focus-visible {
-  outline: 2px solid #22d3ee;
+  outline: 2px solid var(--color-tox);
   outline-offset: 3px;
 }
 /* Step headings take focus from script so screen readers announce the new
@@ -80,89 +66,6 @@ html {
 [tabindex='-1']:focus {
   outline: none;
 }
-
-/* ── Glitch text effect ─────────────────────────────────── */
-.glitch {
-  position: relative;
-}
-.glitch::before,
-.glitch::after {
-  content: attr(data-text);
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-  letter-spacing: inherit;
-  line-height: inherit;
-}
-.glitch::before {
-  color: #22d3ee;
-  animation: glitch-1 5s infinite steps(1);
-}
-.glitch::after {
-  color: #a855f7;
-  animation: glitch-2 5s infinite steps(1);
-}
-@keyframes glitch-1 {
-  0%, 80%, 100% { clip-path: inset(0 0 100% 0); transform: translateX(0); }
-  81% { clip-path: inset(15% 0 60% 0); transform: translateX(-4px); }
-  82% { clip-path: inset(55% 0 20% 0); transform: translateX(4px); }
-  83% { clip-path: inset(75% 0  5% 0); transform: translateX(-3px); }
-  84% { clip-path: inset( 5% 0 80% 0); transform: translateX(3px); }
-  85% { clip-path: inset(35% 0 50% 0); transform: translateX(-4px); }
-}
-@keyframes glitch-2 {
-  0%, 80%, 100% { clip-path: inset(0 0 100% 0); transform: translateX(0); }
-  81% { clip-path: inset(65% 0 10% 0); transform: translateX(4px); }
-  82% { clip-path: inset(25% 0 45% 0); transform: translateX(-4px); }
-  83% { clip-path: inset( 5% 0 75% 0); transform: translateX(3px); }
-  84% { clip-path: inset(80% 0  5% 0); transform: translateX(-3px); }
-  85% { clip-path: inset(45% 0 40% 0); transform: translateX(4px); }
-}
-
-/* ── Cursor blink ──────────────────────────────────────── */
-@keyframes cursor-blink-kf {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0; }
-}
-.cursor-blink {
-  animation: cursor-blink-kf 1.2s step-start infinite;
-}
-
-/* ── Scanlines overlay ─────────────────────────────────── */
-.scanlines::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 2px,
-    rgba(0, 0, 0, 0.1) 2px,
-    rgba(0, 0, 0, 0.1) 4px
-  );
-  pointer-events: none;
-  border-radius: inherit;
-  z-index: 1;
-}
-
-@keyframes score-reveal {
-  from { opacity: 0; transform: scale(0.5); }
-  to { opacity: 1; transform: scale(1); }
-}
-@keyframes checkmark-draw {
-  to { stroke-dashoffset: 0; }
-}
-@keyframes gold-shimmer {
-  0%, 100% { text-shadow: 0 0 20px rgba(122, 184, 62, 0.8); }
-  50% { text-shadow: 0 0 40px rgba(122, 184, 62, 1), 0 0 60px rgba(180, 220, 100, 0.5); }
-}
-.score-reveal { animation: score-reveal 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
-.gold-shimmer { animation: gold-shimmer 2s ease-in-out infinite; }
 
 /* Anyone who asks the system for less motion
    gets a still page with the same content. */

@@ -5,6 +5,7 @@ import { ApiError, asyncRoute } from '../lib/errors.ts';
 import { body, clipId, invalid, sourceKeyInput, trimPoints } from '../lib/validate.ts';
 import { isOwner, ownedByAnother, presentClip } from '../clips/view.ts';
 import { DAY_MS } from '../clips/retention.ts';
+import { pageHidden } from '../watch/hidden.ts';
 import { lock } from '../db/index.ts';
 
 export default function clipRoutes({ db, storage, config, clock, logger, limiter, hashIp, pipeline, submitters }) {
@@ -22,15 +23,19 @@ export default function clipRoutes({ db, storage, config, clock, logger, limiter
 
   // Every clip leaves through here. What it shows depends on who is asking, so
   // no cache may keep it.
-  async function send(req, res, status, clip, claim = null) {
+  async function send(req, res, status, clip, claim = null, hidden = false) {
     const view = await presentClip(clip, claim, { config, storage, userId: req.userId ?? null });
-    res.status(status).set('Cache-Control', 'private, no-store').json(view);
+    res.status(status).set('Cache-Control', 'private, no-store').json(hidden ? { ...view, hiddenFromOthers: true } : view);
   }
 
   router.get('/clips/:id', asyncRoute(async (req, res) => {
     const clip = await loadClip(clipId(req.params.id));
+    // Hidden for a report: to anyone else it looks like a clip that is not
+    // there. The owner still sees it, and can still claim.
+    const hidden = await pageHidden(db, clip.id);
+    if (hidden && !isOwner(clip, req.userId ?? null)) throw noClip();
     const { rows } = await db.query('SELECT * FROM claims WHERE clip_id = $1', [clip.id]);
-    await send(req, res, 200, clip, rows[0]);
+    await send(req, res, 200, clip, rows[0], hidden);
   }));
 
   router.get('/clips/:id/still', asyncRoute(async (req, res) => {

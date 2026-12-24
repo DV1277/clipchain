@@ -2,7 +2,7 @@
 // The goo box: black liquid that reaches for a clip as it is dragged closer,
 // grabs it, swallows it and opens on the score. It also takes a tap, a key
 // press or a real file. Ported from the approved prototype.
-import { DragEvent, useEffect, useRef, useState } from 'react'
+import { DragEvent, Fragment, useEffect, useRef, useState } from 'react'
 import '@/ui/rare.css'
 import { Button } from '@/ui/Button'
 import { isCalm } from '@/ui/calm'
@@ -329,7 +329,19 @@ export function GooBox({ clips, spots = DEFAULT_SPOTS, onFile, stages = ['Readin
           }}
         >
           <img src={clip.image} alt={clip.alt} draggable={false} />
-          <span>{clip.name}</span>
+          {/* A narrow phone breaks the file name after an underscore, not inside a word. */}
+          <span>
+            {clip.name.split('_').map((part, n) => (
+              <Fragment key={n}>
+                {n > 0 && (
+                  <>
+                    _<wbr />
+                  </>
+                )}
+                {part}
+              </Fragment>
+            ))}
+          </span>
         </button>
       ))}
       <canvas ref={canvasRef} className="r-goo__canvas" aria-hidden data-off={noGl || undefined} />

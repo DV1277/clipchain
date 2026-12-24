@@ -4,6 +4,7 @@
 import type { ReactNode, Ref } from 'react'
 import type { AdminQueues, AdminReport, HeldClip, SharingRequest } from '@shared/watch.ts'
 import { URGENT_REASONS } from '@shared/watch.ts'
+import { REPO_URL } from '@/site/rules'
 import { Countdown } from './Countdown'
 import { HeldDecide, ReportDecide, SharingDecide, type Actions } from './Decide'
 import { Judges } from './Judges'
@@ -137,9 +138,15 @@ function Item({ item, ...p }: ScreenProps & { item: Lists[Tab][number] }) {
             <Countdown deadline={p.fetchedAt + item.secondsLeft * 1000} />
           </p>
         )}
+        {isUrgent(item) && item.matched && !item.hidClip && (
+          <p className="adm-warn">This report did not hide the clip: a person kept it after an earlier report for the same reason. It can be seen while you decide.</p>
+        )}
         {item.reason === 'child_safety' && (
           <p className="adm-warn">
-            If this shows sexual abuse of a child: do not download, copy or forward it. Take it down and report it yourself to the NCMEC CyberTipline, report.cybertip.org. Clipchain does not report it for you.
+            If this shows sexual abuse of a child: look no more than you need, and do not download, copy, forward or screenshot it. Report it yourself to the NCMEC CyberTipline, report.cybertip.org, then use “Reported to NCMEC” here, which removes it and keeps it. Do not use Take down for this. Clipchain does not report it for you.{' '}
+            <a href={`${REPO_URL}/blob/main/docs/MODERATION.md`} target="_blank" rel="noopener noreferrer">
+              Read the steps
+            </a>
           </p>
         )}
         <Facts
@@ -155,8 +162,28 @@ function Item({ item, ...p }: ScreenProps & { item: Lists[Tab][number] }) {
         />
         <h3>What they wrote</h3>
         <p className="adm-words">{item.details}</p>
-        <h3>Contact</h3>
-        <p className="adm-words">{item.contact ?? 'None given.'}</p>
+        {item.copyright ? (
+          <>
+            <h3>Copyright notice</h3>
+            <Facts
+              rows={[
+                ['Work', item.copyright.work],
+                ['Name', item.copyright.name],
+                ['Postal address', item.copyright.address],
+                ['Phone', item.copyright.phone],
+                ['Email', item.copyright.email],
+                ['Good faith belief', 'Ticked'],
+                ['Accurate, and allowed to act', 'Ticked, under penalty of perjury'],
+                ['Signed', item.copyright.signature],
+              ]}
+            />
+          </>
+        ) : (
+          <>
+            <h3>Contact</h3>
+            <p className="adm-words">{item.contact ?? 'None given.'}</p>
+          </>
+        )}
       </>
     )
     decide = <ReportDecide key={item.ticket} report={item} keys={keys} actions={p.actions} />
@@ -174,7 +201,7 @@ function Item({ item, ...p }: ScreenProps & { item: Lists[Tab][number] }) {
             ['Score', item.score === null ? 'None' : item.score.toFixed(1)],
             ['Kind', item.category ?? 'None'],
             ['Asked', when(item.requestedAt)],
-            ...(item.videoDeletedAfter ? [['Approve before', `${when(item.videoDeletedAfter)}, when the original is deleted`] as [string, ReactNode]] : []),
+            ...(item.videoDeletedAfter ? [['Approve before', `${when(item.videoDeletedAfter)}, when the request closes and the video is deleted`] as [string, ReactNode]] : []),
             ['Clip', <code key="c">{item.clipId}</code>],
           ]}
         />

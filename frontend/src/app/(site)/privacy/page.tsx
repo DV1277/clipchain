@@ -7,7 +7,8 @@
 //     lawyer has not read it or the steps behind it.)
 //  2. Child abuse material: report known cases to NCMEC, turn on scanning for
 //     the public storage address and confirm it covers this setup, write down
-//     the steps.
+//     the steps. (Holding files and a draft of the steps, docs/MODERATION.md,
+//     are built. No lawyer has read them, and there is no scanning.)
 //  3. Copyright: publish a takedown route and register a DMCA agent.
 //  4. A person approves every clip before it goes public.
 //  5. These pages: today's consent covers analysis only, not publishing.
@@ -19,6 +20,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Doc, Table } from '@/site/Doc'
 import { MAX_CLIP_SECONDS, REPO_URL, RETENTION_DAYS } from '@/site/rules'
+import { PRESERVATION_YEARS, REPORT_DETAILS_YEARS, SHARE_HOLD_DAYS } from '@shared/watch.ts'
 
 export const metadata: Metadata = {
   title: 'Privacy | Clipchain',
@@ -37,8 +39,8 @@ export default function PrivacyPage() {
   return (
     <Doc
       title="Privacy"
-      lead={`Your video is private unless you choose to share it, and it is deleted after ${RETENTION_DAYS} days. A small copy goes to Google and TwelveLabs to be scored. Payments on Solana are public and cannot be removed.`}
-      note="Last updated 22 December 2026. A lawyer has not reviewed this page yet. Some features it describes may not be switched on yet."
+      lead={`Your video is private unless you choose to share it. It is deleted after ${RETENTION_DAYS} days unless you share it or the law requires us to keep it. A small copy goes to Google and TwelveLabs to be scored. Payments on Solana are public and cannot be removed.`}
+      note="Last updated 24 December 2026. A lawyer has not reviewed this page yet. Some features it describes may not be switched on yet."
       sections={[
         {
           id: 'before',
@@ -47,8 +49,17 @@ export default function PrivacyPage() {
             <>
               <p>Picking a video does not send it. It leaves your device when you press the button to feed it in, after you tick this box:</p>
               <p className="s-callout">
-                <b>I filmed this and I&apos;m 18+.</b> AI services (Google, TwelveLabs) watch it. Private. Gone in {RETENTION_DAYS} days.
+                <b>I filmed this and I&apos;m 18+.</b> AI services (Google, TwelveLabs) watch it. Private. Deleted after {RETENTION_DAYS} days unless you share it or the law requires us to keep it.
               </p>
+              <p>Those two exceptions:</p>
+              <ul>
+                <li>
+                  <b>You share it.</b> While you wait for a person to check it, we can keep the video up to {SHARE_HOLD_DAYS} days longer. If it goes into Watch, the shared copy stays until you take it down.
+                </li>
+                <li>
+                  <b>The law.</b> If a report says a child may be at risk, we keep the files while a person checks it, and you can&apos;t delete them then. If we report it to the authorities, we keep them for {PRESERVATION_YEARS} year, even if you delete your account.
+                </li>
+              </ul>
               <ul>
                 <li>Send only clips you filmed yourself.</li>
                 <li>Leave out clips that show people who can be recognised, private places, faces, number plates or documents. TwelveLabs&apos; terms restrict sending information about identifiable people.</li>
@@ -98,7 +109,7 @@ export default function PrivacyPage() {
                 caption="What is stored and for how long"
                 head={['What', 'Kept for']}
                 rows={[
-                  ['The video: only the part you picked. If you trimmed it, the rest is never kept', `${RETENTION_DAYS} days, or less if you delete it or ask us to. Deleted at once if it is a duplicate or cannot be scored. An upload you never submit is deleted after about a day.`],
+                  ['The video: only the part you picked. If you trimmed it, the rest is never kept', `${RETENTION_DAYS} days, or less if you delete it or ask us to. If you have asked to put it in Watch and nobody has decided yet, we keep it up to ${SHARE_HOLD_DAYS} days more. Then it is deleted and the request is closed. Kept longer if the law requires it (see below). Deleted at once if it is a duplicate or cannot be scored. An upload you never submit is deleted after about a day.`],
                   ['A still frame from your clip, shown only to you', 'Deleted with the video.'],
                   ['When you ticked the box, and which part of the video you picked', 'No set limit.'],
                   ['Title, category and, if given, location', 'No set limit.'],
@@ -107,7 +118,9 @@ export default function PrivacyPage() {
                   ['A scrambled form of your network address, for daily limits', 'About 2 days, then removed from the clip.'],
                   ['If you delete your account: scrambled forms of its sign-in details on your clips from the last day or two, so deleting and starting again does not reset the daily limits', 'About 2 days.'],
                   ['Feedback you give on a score', 'No set limit.'],
-                  ['A report you send about a clip: what you wrote, the link you gave and, if you add it, how to reach you. Only the person who reviews reports sees these.', 'No set limit.'],
+                  ['A report you send about a clip: what you wrote, the link you gave and, if you add it, how to reach you. A copyright report also holds your name, postal address, phone, email and signature, and which work is yours. Only the person who reviews reports sees these.', `${REPORT_DETAILS_YEARS} year after the report is closed, then deleted. This period is still to be confirmed with a lawyer.`],
+                  ['The ticket number of a report, its dates, its category and what was decided', 'No set limit.'],
+                  ['Files and records we must keep by law after a report about a child’s safety', `${PRESERVATION_YEARS} year from our report to the authorities, apart from your account. This period is still to be confirmed with a lawyer.`],
                 ]}
               />
               <p>Expired data is cleared every few hours, so deletion can run a little late. Our hosting companies may keep their own logs and backups.</p>
@@ -137,6 +150,7 @@ export default function PrivacyPage() {
           body: (
             <>
               <p>Anyone with the link to a result can open it: title, category, score, what the judges saw and, if a bounty was paid, the transaction. The transaction shows the wallet that was paid.</p>
+              <p>A report that a clip is an intimate image, or that a child may be at risk, hides the result page from everyone but you while a person checks it. It comes back if they keep the clip. If a person takes a clip down, for any reason, its result page stays hidden from everyone but you.</p>
               <h3>If you choose to share</h3>
               <ul>
                 <li>&quot;Send the result&quot; shows the score, level and reasons. It never shows your video.</li>
@@ -180,6 +194,7 @@ export default function PrivacyPage() {
             <>
               <p>If your account page offers a delete button, it removes the video, title and result. If there is no button for you, or the clip is someone else&apos;s, <Link href="/report">report it</Link>. You don&apos;t need an account.</p>
               <p>We can delete the video and our record. We cannot delete Solana transactions or what the AI companies hold.</p>
+              <p>Sometimes a clip or an account can&apos;t be deleted right away. What the law makes us keep is held apart from your account, and stays for its period even if you delete the account.</p>
               <p>
                 For a general question, {out(`${REPO_URL}/issues`, 'open an issue on GitHub')}. Issues are public, so put no personal details in them. See also the <Link href="/terms">terms</Link>.
               </p>

@@ -65,6 +65,14 @@ Watch is off by default (`SHARING_OPEN`, `WATCH_OPEN`). **Do not switch it on un
 - Guesses are stored and counted. Nothing reads them to set a score or a bounty.
 - Taking a clip down, or deleting it or the account, deletes the public copy.
 - Intimate-image and child-safety reports hide the clip at once and delete its public copy. A private copy is kept for the person who decides.
+- Those reports also hide the result page at `/clip/[id]`, its data and its share picture from everyone but the owner, until a person keeps or closes them.
+- A take down for any reason hides the result page the same way, for good.
+- A clip a person has kept after an intimate-image report is not hidden again by another one, so that false complaint cannot be repeated to keep it down. Such a report still has its ticket, its deadline and the top of the queue. Child-safety reports are not limited like this: each one hides.
+- No order in the feed follows the scores, so it shows nothing about a clip before a guess.
+- While a child-safety report is open, the owner cannot delete the clip or the account, retention leaves the clip's files and row, and a copy of the files is put under `preserved/`.
+- When an admin marks one as reported to NCMEC, the files are moved under `preserved/`, a record is taken and both are kept for a year, apart from the account. No page or admin screen opens them. The steps for the admin are in [MODERATION.md](MODERATION.md), a draft no lawyer has reviewed.
+- A copyright report must hold the items in 17 U.S.C. 512(c)(3)(A). The server checks they are there, not that they are true.
+- Contact details and free text are deleted from a report a year after it is closed.
 - A clip an admin takes down after a report cannot be claimed. An open report does not stop a claim, or anyone could block anybody's bounty.
 - Flashing clips are marked so the website never autoplays them.
 - The clips scoring is tested on (`eval/manifest.csv`) are refused, by file hash.
@@ -73,15 +81,19 @@ Watch is off by default (`SHARING_OPEN`, `WATCH_OPEN`). **Do not switch it on un
 - Limits: 5 share requests per account a day; per network address, 200 guesses and 10 reports an hour.
 
 **Not covered:**
-- Anyone can hide any clip with a false urgent report, 10 an hour per address, and it stays hidden until an admin decides. They can report it again after it is restored.
+- Anyone can hide any clip and its result page with a false urgent report, 10 an hour per address, and it stays hidden until an admin decides. With child-safety reports this can be repeated as often as the limit allows, also on a clip a person has kept.
+- A clip kept after an intimate-image report stays up while a later one is checked, even if that one is true. The queue puts it first and the admin screen says it is still showing.
+- Hiding the result page does not recall copies: a share picture or preview another app has already fetched, or a page saved on a viewer's device for offline use, can still be seen.
 - Deleting the public file does not clear copies already cached. The cache-purge hook (`backend/src/watch/files.ts`) does nothing yet; the files say to cache for 5 minutes.
-- "Rarest" order shows which clips scored higher than which, though not by how much.
 - Anyone can download a shared copy. An altered one submitted as their own is only stopped by the duplicate check below.
 - The test-set check is by exact file. A re-saved or re-cut copy passes, so the person approving is the last check.
 - The flash check is our own estimate, not a certified photosensitivity test.
 - Whoever controls the database account that owns the tables can remove the triggers and rewrite the audit log.
-- Child abuse material: nothing here scans for it, preserves evidence or reports it. An owner can still delete a reported clip.
-- A report does not hide the result page at `/clip/[id]`, which shows the models' words about the clip but never the video.
+- Child abuse material: nothing here scans for it or reports it. An admin reports it by hand.
+- Anyone can stop an account from being deleted, for as long as it takes an admin to decide, with a false child-safety report against one of its clips, also a clip a person has kept before. That needs the clip's link or ID.
+- A clip its owner deleted before the report arrived is already gone. Nothing is kept of its files.
+- Reading `preserved/` or the database directly is not logged by Clipchain.
+- Other reports (copyright, privacy, violence, other) hide nothing until an admin takes the clip down.
 
 ### Prompt injection inside videos
 

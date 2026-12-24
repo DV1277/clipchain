@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { ImageResponse } from 'next/og'
 import { DEFAULT_CONFIG } from '@/block/defaults'
 import { hashColors } from '@/block/hash'
-import { fetchClip, fetchConfig } from '@/block/server'
+import { fetchConfig, fetchPublicClip } from '@/block/server'
 import { verdictOf, type Tone } from '@/block/copy'
 
 export const alt = 'A block on Clipchain: the score, the level and a pattern made from the file’s fingerprint'
@@ -23,7 +23,7 @@ const FLOOD: Partial<Record<Tone, [string, string]>> = {
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const [{ clip }, config, font] = await Promise.all([
-    fetchClip(id),
+    fetchPublicClip(id),
     fetchConfig(),
     readFile(join(process.cwd(), 'src/block/fonts/StalinistOne-Regular.ttf')),
   ])
