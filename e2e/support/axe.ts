@@ -7,8 +7,11 @@ import { expect } from '@playwright/test'
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']
 
 export async function checkAxe(page: Page, info: TestInfo, screen: string, { skipRules = [] as string[], exclude = [] as string[] } = {}) {
-  // Entrances finished, so colours are measured as they end up.
+  // Entrances finished, so colours are measured as they end up. Two frames
+  // first, so a transition that was just asked for (a menu opening) has started
+  // and is counted below.
   await page.evaluate(() => document.fonts.ready)
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   // Not for ever: an animation tied to the scroll position never finishes.
   await page.evaluate(() =>
     Promise.race([

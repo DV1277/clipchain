@@ -33,8 +33,9 @@ async function submitted(t) {
 test('a clip whose probe times out once is tried again and scored', async (t) => {
   const { h, row, later, send } = await submitted(t);
   const real = h.analyzer.probe;
-  // The real probe, given no time.
-  h.analyzer.probe = (file) => { h.analyzer.probe = real; return probe(file, 1); };
+  // Runs out of time once. (The real probe given no time is checked above;
+  // here a fixed error keeps the test from racing ffprobe's own exit.)
+  h.analyzer.probe = async () => { h.analyzer.probe = real; throw cutShort(); };
   await send();
   assert.equal((await row()).status, 'processing');
   await later();
@@ -43,7 +44,7 @@ test('a clip whose probe times out once is tried again and scored', async (t) =>
 
 test('a probe that keeps timing out ends as our error, never unscorable', async (t) => {
   const { h, row, later, send, id } = await submitted(t);
-  h.analyzer.probe = (file) => probe(file, 1);
+  h.analyzer.probe = async () => { throw cutShort(); };
   await send();
   const seen = [await row()];
   for (let i = 0; i < 4; i++) { await later(); seen.push(await row()); }

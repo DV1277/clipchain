@@ -37,8 +37,10 @@ export const apiEnv: Record<string, string> = {
   PROXY_SECRET,
   BETTER_AUTH_SECRET: 'e2e-only-better-auth-secret-never-used-anywhere-else',
   ANALYZER: 'fake',
-  // Long enough for the stages to be seen.
-  FAKE_ANALYZER_DELAY_MS: '1500',
+  // Long enough for the stages to be seen, and for the accessibility check of
+  // the chewing screen (which waits up to 3 s for animations) to finish before
+  // the verdict replaces it on a slow machine.
+  FAKE_ANALYZER_DELAY_MS: '5000',
   PAYOUT_MODE: 'fake',
   SOLANA_CLUSTER: 'devnet',
   SCORING_WORKER: 'inline',
