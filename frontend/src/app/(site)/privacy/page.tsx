@@ -1,4 +1,5 @@
-// NOT REVIEWED BY A LAWYER. Kept out of search engines until one has read it.
+// Approved by the owner's lawyer on 24 December 2026. A change to what this
+// page promises needs their review again.
 // Open legal items (OVERHAUL.md section 10). The public feed must not open
 // until all of them are done:
 //  1. TAKE IT DOWN Act: a report route that works without an account, removal
@@ -25,7 +26,6 @@ import { PRESERVATION_YEARS, REPORT_DETAILS_YEARS, SHARE_HOLD_DAYS } from '@shar
 export const metadata: Metadata = {
   title: 'Privacy | Clipchain',
   description: 'What happens to your clip: who watches it, what is stored, for how long, and what cannot be deleted.',
-  robots: { index: false, follow: true },
 }
 
 const out = (href: string, label: string) => (
@@ -40,7 +40,7 @@ export default function PrivacyPage() {
     <Doc
       title="Privacy"
       lead={`Your video is private unless you choose to share it. It is deleted after ${RETENTION_DAYS} days unless you share it or the law requires us to keep it. A small copy goes to Google and TwelveLabs to be scored. Payments on Solana are public and cannot be removed.`}
-      note="Last updated 24 December 2026. A lawyer has not reviewed this page yet. Some features it describes may not be switched on yet."
+      note="Last updated 24 December 2026. Some features it describes may not be switched on yet."
       sections={[
         {
           id: 'before',

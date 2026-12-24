@@ -1,4 +1,5 @@
-// NOT REVIEWED BY A LAWYER. Kept out of search engines until one has read it.
+// Approved by the owner's lawyer on 24 December 2026. A change to what this
+// page promises needs their review again.
 // Open legal items (OVERHAUL.md section 10). The public feed must not open
 // until all of them are done:
 //  1. TAKE IT DOWN Act: a report route that works without an account, removal
@@ -25,7 +26,6 @@ import { SHARE_HOLD_DAYS } from '@shared/watch.ts'
 export const metadata: Metadata = {
   title: 'Terms | Clipchain',
   description: 'The rules for using Clipchain: what you may send, how bounties in test SOL work, and what is not promised.',
-  robots: { index: false, follow: true },
 }
 
 export default function TermsPage() {
@@ -33,7 +33,7 @@ export default function TermsPage() {
     <Doc
       title="Terms"
       lead="Clipchain is a student project that runs on Solana devnet, a test network. Bounties are test SOL. It has no cash value."
-      note="Last updated 24 December 2026. A lawyer has not reviewed this page yet."
+      note="Last updated 24 December 2026."
       sections={[
         {
           id: 'who',
